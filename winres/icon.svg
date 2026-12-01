@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!--
+    The calc4win icon: a pocket calculator in the colours of the note4win
+    icon, drawn from scratch. A light blue body with a white display, a dark
+    blue number in it, eight dark blue keys and a tall amber one for the
+    equals sign. No backdrop. Everything sits on a 16 unit grid, so it stays
+    readable at 16 px (one grid unit is one pixel there). Rendered to PNG by
+    tools/genicon.
+  -->
+  <defs>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="32" y1="16" x2="224" y2="240">
+      <stop offset="0" stop-color="#8AD4FB"/>
+      <stop offset="1" stop-color="#3FA3EA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- body, display, number -->
+  <rect x="32" y="16" width="192" height="224" rx="24" fill="url(#body)"/>
+  <rect x="48" y="32" width="160" height="48" rx="8" fill="#F4F7FA"/>
+  <rect x="112" y="48" width="80" height="16" rx="8" fill="#0B4F9E"/>
+
+  <!-- keys -->
+  <rect x="48" y="96" width="32" height="32" rx="8" fill="#0B4F9E"/>
+  <rect x="112" y="96" width="32" height="32" rx="8" fill="#0B4F9E"/>
+  <rect x="176" y="96" width="32" height="32" rx="8" fill="#0B4F9E"/>
+  <rect x="48" y="144" width="32" height="32" rx="8" fill="#0B4F9E"/>
+  <rect x="112" y="144" width="32" height="32" rx="8" fill="#0B4F9E"/>
+  <rect x="48" y="192" width="32" height="32" rx="8" fill="#0B4F9E"/>
+  <rect x="112" y="192" width="32" height="32" rx="8" fill="#0B4F9E"/>
+  <rect x="176" y="144" width="32" height="80" rx="8" fill="#F29A0C"/>
+</svg>

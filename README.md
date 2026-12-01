@@ -1,0 +1,254 @@
+# calc4win
+
+The Calculator of Windows, without converters, graphs or anything from the
+internet, that also calculates with numbers of any size. Written in Go with
+[Windigo](https://github.com/rodrigocfd/windigo).
+
+It looks and works like the Calculator: a Standard, a Scientific and a
+Programmer mode, the same keys and shortcuts, a history and a memory, and a
+menu bar like the Calculator of old. There is no account, and nothing is sent
+anywhere. The difference is under the hood. Calculator shows 32 digits and
+counts in words of 64 bits in its programmer mode; calc4win has no machine
+words and no floating point numbers anywhere. Every number is an exact fraction
+of two whole numbers of any size, and is shown with all its digits: 100! has
+158 of them, 2^4096 has 1234, and a hex number is as long as you type it.
+
+![calc4win](screenshot.png)
+
+## Features
+
+- Standard mode: the four operations, %, 1/x, x², √x and ±, worked out as you
+  type them (1 + 2 × 3 is 9), with = repeating the last operation.
+- Scientific mode: the order of operations (1 + 2 × 3 is 7) and brackets,
+  powers and roots, logarithms, sin, cos and tan with their inverse and
+  hyperbolic forms, in degrees, radians or gradians, n!, π and e, mod, |x|,
+  floor and ceil, rand, numbers with an exponent (exp) and the F-E notation.
+- Programmer mode: whole numbers in hex, decimal, octal and binary, shown in
+  all four at once, with AND, OR, XOR, NOT, Lsh, Rsh, mod and powers. There
+  is no word size, see below.
+- The expression above the number, and a history (Ctrl+H) of what was
+  calculated; a click on a line brings its outcome back.
+- A memory: MS, MR, M+, M− and MC. It is shared by the three modes.
+- Copy and Paste. Copy gives all digits, without the grouping. Pasted text is
+  typed in: numbers with or without grouping, a sign and an exponent, and the
+  operators + - * / ^ % ( ) =. A prefix like 0x is fine in the programmer
+  mode.
+- Digit grouping and the decimal point of your region; View, Digit Grouping
+  turns the grouping off.
+- Always on Top, in the View menu.
+- Follows the light and dark app mode of Windows.
+- Checks for a newer release on request (Help, Check for Updates) and installs
+  it, or opens the download page in a portable copy. Nothing is checked
+  automatically.
+
+Where it differs from Calculator on purpose: numbers have no fixed size, the
+programmer mode has no word sizes and so no rotate keys, the functions of the
+scientific mode are all on the keypad instead of in menus, a number typed
+after a closing bracket multiplies (as one before an opening bracket does),
+the expression stays when you change the base, and there are no converters,
+no date calculation, no graphs and no currency rates.
+
+![calc4win in dark mode](screenshot-dark.png)
+
+## Numbers
+
+- A number is kept as a fraction of two whole numbers, so nothing is lost on
+  the way: 1 ÷ 3 × 3 is 1 and 0.1 + 0.2 is 0.3.
+- A whole number is shown in full, whatever its size. So is a fraction that
+  ends, like 1 ÷ 1024 = 0.0009765625.
+- A number that does not end, like 1 ÷ 3 or √2, is shown rounded to 32
+  digits, with an exponent when it is larger or smaller than that many
+  digits can show. View, Precision sets it to 64 up to 1024 digits; the
+  number in the display follows. Inside, 1 ÷ 3 stays a third.
+- Roots, logarithms and the other functions give an exact number where there
+  is one: √16 is 4, the cube root of −27 is −3, log 1000 is 3, sin 30° is 0.5
+  and 5! is 120. Where there is none, as for √2 or sin 1, the number is worked
+  out to 19 digits more than are shown, and what is left of that rounding goes
+  when it cancels out: √2 × √2 − 2 is 0 and sin π is 0.
+- A long number is first shown smaller. When that is not enough it is laid
+  out over lines, the end at the bottom right and the digit groups under each
+  other, and the mouse wheel or the arrow keys scroll it. The number of digits
+  is above it.
+- In the programmer mode a negative number has a minus sign in every base,
+  because without a word size there is no left bit to keep the sign in. The
+  bit operators take a negative number as two's complement with ones without
+  end in front: NOT 0 is −1, −1 AND FF is FF, and Rsh keeps the sign. A
+  division drops its remainder.
+
+Limits to know about:
+
+- A whole number can have 4 million bits: a million hex digits, or 1.26
+  million decimal ones. Adding, multiplying, dividing and showing numbers of
+  that size takes a fraction of a second, a root that comes out even about a
+  second. A larger outcome becomes an approximation with an exponent, like
+  1.0661218558898819681081822315214e+2525222, and in the programmer mode,
+  where every digit counts, an Overflow.
+- The denominator of a fraction can have 262,144 bits. Past that the number
+  is an approximation as well, and so is the outcome of dividing two numbers
+  of more than half a million bits each, unless it is whole.
+- An approximation can be as large as 10 to the power 323 million, and as
+  small as one divided by that. Past that it is an Overflow.
+- n! is worked out in full up to 200,000!, which has 973,351 digits. For a
+  larger n, and for an n that is not whole, it is an approximation.
+- The functions of the scientific mode take a moment at 1024 digits.
+
+## Keyboard
+
+The keys are those of the Calculator.
+
+| Key                                   | Action                                   |
+| ------------------------------------- | ---------------------------------------- |
+| 0-9, point or comma                   | Digits, decimal point                    |
+| + - * /                               | The operators                            |
+| Enter or =                            | Equals                                   |
+| Esc, Del, Backspace                   | C, CE, remove a digit                    |
+| F9                                    | ±                                        |
+| Alt+1, Alt+2, Alt+3                   | Standard, Scientific, Programmer         |
+| Ctrl+H, Ctrl+Shift+D                  | History, Clear History                   |
+| Ctrl+C, Ctrl+V                        | Copy, Paste                              |
+| Ctrl+M, Ctrl+R, Ctrl+P, Ctrl+Q, Ctrl+L | MS, MR, M+, M−, MC                      |
+| Up, Down, Page Up, Page Down          | Scroll a long number                     |
+| %, R, Q, @                            | %, 1/x, x², √x (not in Programmer)       |
+
+In the scientific mode:
+
+| Key                                   | Action                                   |
+| ------------------------------------- | ---------------------------------------- |
+| ( )                                   | Brackets                                 |
+| ^ or Y, Ctrl+Y                        | x to the power y, y-th root of x         |
+| #, B                                  | x³, cube root                            |
+| S, O, T                               | sin, cos, tan                            |
+| Shift+S, Shift+O, Shift+T             | Their inverses                           |
+| Ctrl+S, Ctrl+O, Ctrl+T                | sinh, cosh, tanh; with Shift the inverses |
+| L, Shift+L, N                         | log, log with base y, ln                 |
+| Ctrl+G, G, Ctrl+N                     | 10 to the power x, 2 to it, e to it      |
+| !, vertical bar, [ ]                  | n!, absolute value, floor and ceil       |
+| P, Shift+E, Shift+R                   | π, e, rand                               |
+| X, V, M                               | exp, F-E, dms                            |
+| F3, F4, F5                            | Degrees, radians, gradians               |
+
+In the programmer mode:
+
+| Key                                   | Action                                   |
+| ------------------------------------- | ---------------------------------------- |
+| A-F                                   | The digits of hex                        |
+| F5, F6, F7, F8                        | Hex, decimal, octal, binary              |
+| &, vertical bar, ^, ~                 | AND, OR, XOR, NOT                        |
+| < >                                   | Lsh, Rsh                                 |
+| %, Y, ( )                             | mod, x to the power y, brackets          |
+
+## Install
+
+Download `calc4win-<version>-amd64.msi` from the
+[releases](https://github.com/mevdschee/calc4win/releases) and run it. It
+installs `calc4win.exe` in `%LOCALAPPDATA%\Programs\calc4win` and adds a
+"calc4win" shortcut to the Start menu. It installs for the current user only,
+so it does not need admin rights. Newer versions replace older ones. The
+installer is signed by Maussoft B.V., see "Code signing" below.
+
+After the install `calc4win` works in the Run box. The Calculator of Windows
+stays where it is.
+
+To use it without installing, download `calc4win-<version>-amd64.exe`
+instead and run it from anywhere. It is the same program the installer
+installs. For Windows on ARM there is `calc4win-<version>-arm64.exe`, a
+native build that is only available as a portable exe; the installer works
+there too, but runs the amd64 build emulated. The settings still go to
+`%APPDATA%\calc4win`, and Check for Updates opens the download page instead of
+installing.
+
+Each release has a `SHA256SUMS` file. To check a download, compare its hash
+with the one listed there, for example in PowerShell:
+
+    Get-FileHash calc4win-<version>-amd64.exe
+
+### Code signing
+
+The installer and the exes are signed with a Certum code signing certificate
+issued to Maussoft B.V. To check, right-click the file in Explorer, choose
+Properties and open the "Digital Signatures" tab. SmartScreen may still warn
+about a new release until enough people have downloaded it ("More info", "Run
+anyway"). Do not run a file that is not signed by Maussoft B.V. The source and
+the build script are in this repository, so you can also build the exe
+yourself.
+
+It runs on 64-bit Windows 10 and 11.
+
+## Data
+
+Settings (mode, precision, digit grouping, history, always on top, angle
+unit, base and the window position and size per mode) are in
+`%APPDATA%\calc4win\settings.json`.
+The history and the memory are kept while the window is open and nowhere else.
+The only network access is the update check you start yourself.
+
+## Build (on Linux)
+
+Install the tools once:
+
+    sudo apt install jq wixl msitools wine
+    go install github.com/tc-hib/go-winres@latest
+
+The icon, manifest (visual styles, DPI awareness) and version info are compiled
+from `winres/` into `cmd/calc4win/rsrc_windows_<arch>.syso`, which is not
+committed. `run.sh` and `release.sh` generate it.
+
+    go test ./...
+    ./run.sh
+
+`run.sh` builds `calc4win.exe` and runs it with Wine. Wine has its own
+`%APPDATA%`, so the settings there are kept apart from a real install.
+`CALC4WIN_THEME=dark ./run.sh` shows the dark colours. Wine draws the menu bar
+itself, always white, and has no dark menus.
+
+The numbers and the calculator have no Windows in them, so their tests run
+anywhere. `internal/num/reference_test.go` holds the outcome of every function
+in 150 digits, made with [mpmath](https://mpmath.org); the tests compare all
+digits that are shown, at 5 to 120 digits.
+
+The icon is `winres/icon.svg`. After changing it, run `go run ./tools/genicon`
+(needs Inkscape) to render the PNG files next to it.
+
+## Release
+
+    ./release.sh          # 0.1.0 -> 0.1.1 (build, the default)
+    ./release.sh minor    # 0.1.1 -> 0.2.0
+    ./release.sh major    # 0.2.0 -> 1.0.0
+    ./release.sh msi      # only build the MSI of the current version
+
+`release.sh` needs a clean working tree. It raises the version in
+`winres/winres.json` (`file_version`, as `major.minor.build.revision`; the
+revision goes up on every release), runs the tests, builds
+`dist/calc4win-<version>-amd64.msi`, the portable
+`dist/calc4win-<version>-amd64.exe` and `dist/calc4win-<version>-arm64.exe` and
+`dist/SHA256SUMS`, commits and pushes the version bump and creates the GitHub
+release with those four files. wixl cannot build an arm64 MSI, so arm64 is only
+a portable exe. Besides the build tools above it needs the GitHub CLI (`gh`).
+The installer is defined in `installer/calc4win.wxs`. `release.sh` signs the
+exes and the MSI with [ssctl](https://github.com/mevdschee/simplysign-go) and
+the Certum certificate in SimplySign; run `ssctl login` first and log in with a
+token from the SimplySign mobile app. SimplySign Desktop is not needed.
+
+## Layout
+
+- `internal/num`: the numbers. Exact fractions and approximations on
+  `math/big`, the functions, and numbers as text in base 2, 8, 10 and 16. No
+  user interface, tested on any platform.
+- `internal/calc`: the calculator. It takes one key at a time and keeps the
+  number and the expression that the display shows. No user interface, tested
+  on any platform.
+- `internal/ui`: the window. `display.go` is the number and the expression,
+  `keypad.go` the keys, `history.go` the history, `app.go` the menus, the
+  keyboard and the commands, `theme.go` light and dark, `text.go` the grouping
+  of digits and what is pasted.
+- `internal/config`, `internal/update`: settings and the update check.
+
+## Credits
+
+How the calculator reacts to its keys follows the calculation engine of the
+[Windows Calculator](https://github.com/microsoft/calculator), Copyright (c)
+Microsoft Corporation, which is open source under the MIT License: an
+operator that replaces the one before it, = that repeats, % that works on the
+number before it, the expression that is built while you type. The arithmetic
+is not from there: it is `math/big` of Go with the functions in
+`internal/num`.
