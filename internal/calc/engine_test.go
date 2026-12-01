@@ -158,6 +158,31 @@ func TestStandard(t *testing.T) {
 	})
 }
 
+// TestStandardDigits has the standard mode with the 16 digits that the
+// Windows Calculator has there. Only what does not end is rounded.
+func TestStandardDigits(t *testing.T) {
+	for keys, want := range map[string]string{
+		"1 / 3 =":                     "0.3333333333333333",
+		"2 / 3 =":                     "0.6666666666666667",
+		"10 / 3 =":                    "3.333333333333333",
+		"1 / 3 * 3 =":                 "1",
+		"2 sqrt":                      "1.414213562373095",
+		"2 sqrt sqr":                  "2",
+		"1 / 30000 =":                 "3.333333333333333e-5",
+		"100000000000000000000 / 3 =": "3.333333333333333e+19",
+		"12345678901234567890 * 10 =": "123456789012345678900",
+		"1 / 1024 =":                  "0.0009765625",
+		"0.1234567890123456789 * 2 =": "0.2469135780246913578",
+		"99999999999999999999 + 1 =":  "100000000000000000000",
+	} {
+		e := New(Standard, nil, 16)
+		press(e, keys)
+		if got := display(e); got != want {
+			t.Errorf("%s: %s, want %s", keys, got, want)
+		}
+	}
+}
+
 func TestScientific(t *testing.T) {
 	run(t, Scientific, []keyTest{
 		// The order of operations.

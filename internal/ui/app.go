@@ -112,7 +112,7 @@ func (a *App) mode() calc.Mode { return calc.Mode(a.cfg.Mode) }
 
 // newEngine starts the calculator of the mode in the settings.
 func (a *App) newEngine() {
-	a.eng = calc.New(a.mode(), &a.mem, a.cfg.Precision)
+	a.eng = calc.New(a.mode(), &a.mem, a.cfg.ModeDigits())
 	a.eng.OnResult = a.addHistory
 	switch a.mode() {
 	case calc.Scientific:
@@ -466,10 +466,16 @@ func (a *App) toggleHistory() {
 
 func (a *App) updateMenu(m win.HMENU) {
 	procCheckMenuRadioItem.Call(uintptr(m), uintptr(cmdStandard), uintptr(cmdProgrammer), uintptr(cmdStandard)+uintptr(a.cfg.Mode), 0) // MF_BYCOMMAND
+	// The precision is that of the mode. Whole numbers are never rounded,
+	// so the programmer mode has none.
+	rounds := a.mode() != calc.Programmer
 	for i, p := range config.Precisions {
-		if p == a.cfg.Precision {
+		id := cmdPrecision + uint16(i)
+		enableItems(m, rounds, id)
+		m.CheckMenuItemByCmd(false, id)
+		if rounds && p == a.cfg.ModeDigits() {
 			last := cmdPrecision + uint16(len(config.Precisions)-1)
-			procCheckMenuRadioItem.Call(uintptr(m), uintptr(cmdPrecision), uintptr(last), uintptr(cmdPrecision)+uintptr(i), 0)
+			procCheckMenuRadioItem.Call(uintptr(m), uintptr(cmdPrecision), uintptr(last), uintptr(id), 0)
 		}
 	}
 	m.CheckMenuItemByCmd(a.cfg.History, cmdHistory)
@@ -507,6 +513,11 @@ func (a *App) separator() (string, int) {
 	return sep, groupSize(a.eng.Radix()) + 1
 }
 
+// longNumber is the number of digits from which the display says how many
+// there are: more than a rounded number has, and more than the Windows
+// Calculator shows.
+func (a *App) longNumber() int { return max(a.eng.Digits(), 32) + 1 }
+
 // shown returns a number of the engine as the display writes it: grouped,
 // and with a real minus sign.
 func (a *App) shown(text string, radix int) string {
@@ -537,7 +548,7 @@ func (a *App) update(toEnd bool) {
 	if !isErr {
 		number = a.shown(text, e.Radix())
 		// A number that is longer than a rounded one can be: how long?
-		if n := digitCount(text, e.Radix()); n > e.Digits()+1 {
+		if n := digitCount(text, e.Radix()); n > a.longNumber() {
 			info = append(info, groupNumber(strconv.Itoa(n), 10, true, a.dec, a.sep)+" digits")
 		}
 	}
@@ -781,8 +792,13 @@ func (a *App) setMode(mode calc.Mode) {
 	a.update(false)
 }
 
+// setPrecision sets the number of digits of a number that does not end,
+// for the mode that the calculator is in.
 func (a *App) setPrecision(digits int) {
-	a.cfg.Precision = digits
+	if a.mode() == calc.Programmer {
+		return
+	}
+	a.cfg.SetModeDigits(digits)
 	if len(a.eng.Text()) > 50000 || digits > 256 {
 		defer waitCursor()()
 	}
@@ -803,7 +819,7 @@ func (a *App) addHistory(expression, result string, value num.Num) {
 	}
 	radix := a.eng.Radix()
 	note := ""
-	if n := digitCount(result, radix); n > a.eng.Digits()+1 {
+	if n := digitCount(result, radix); n > a.longNumber() {
 		// The start of a long number, and how long it is.
 		note = groupNumber(strconv.Itoa(n), 10, true, a.dec, a.sep) + " digits"
 		result = result[:min(len(result), 64)]

@@ -14,17 +14,24 @@ const Modes = 3
 
 // Precisions are the choices for the number of digits of a number that
 // does not end.
-var Precisions = []int{32, 64, 128, 256, 512, 1024}
+var Precisions = []int{16, 32, 64, 128, 256, 512, 1024}
+
+// defaultDigits are the digits of the Windows Calculator: 16 in the standard
+// mode and 32 in the scientific mode.
+var defaultDigits = [2]int{16, 32}
 
 // Settings is everything that is remembered between runs.
 type Settings struct {
-	Mode      int  `json:"mode"`      // 0 standard, 1 scientific, 2 programmer
-	Precision int  `json:"precision"` // digits
-	Grouping  bool `json:"digitGrouping"`
-	History   bool `json:"history"`
-	OnTop     bool `json:"alwaysOnTop"`
-	Angle     int  `json:"angle"` // 0 degrees, 1 radians, 2 gradians
-	Radix     int  `json:"radix"` // of the programmer mode
+	Mode int `json:"mode"` // 0 standard, 1 scientific, 2 programmer
+	// Digits is the number of digits of a number that does not end, in the
+	// standard and in the scientific mode. The programmer mode has whole
+	// numbers only, which are never rounded.
+	Digits   [2]int `json:"digits"`
+	Grouping bool   `json:"digitGrouping"`
+	History  bool   `json:"history"`
+	OnTop    bool   `json:"alwaysOnTop"`
+	Angle    int    `json:"angle"` // 0 degrees, 1 radians, 2 gradians
+	Radix    int    `json:"radix"` // of the programmer mode
 
 	// The window, in pixels. Each mode has its own size, without the
 	// history; a width of 0 is the default size.
@@ -37,7 +44,22 @@ type Settings struct {
 
 // Default returns the settings of a first run.
 func Default() *Settings {
-	return &Settings{Precision: 32, Grouping: true, Radix: 10}
+	return &Settings{Digits: defaultDigits, Grouping: true, Radix: 10}
+}
+
+// ModeDigits returns the number of digits for the mode that is set.
+func (s *Settings) ModeDigits() int {
+	if s.Mode < len(s.Digits) {
+		return s.Digits[s.Mode]
+	}
+	return defaultDigits[1]
+}
+
+// SetModeDigits sets the number of digits for the mode that is set.
+func (s *Settings) SetModeDigits(digits int) {
+	if s.Mode < len(s.Digits) {
+		s.Digits[s.Mode] = digits
+	}
 }
 
 // Dir returns the folder of the settings file.
@@ -71,12 +93,14 @@ func Load(dir string) *Settings {
 	default:
 		s.Radix = d.Radix
 	}
-	valid := false
-	for _, p := range Precisions {
-		valid = valid || p == s.Precision
-	}
-	if !valid {
-		s.Precision = d.Precision
+	for i, digits := range s.Digits {
+		valid := false
+		for _, p := range Precisions {
+			valid = valid || p == digits
+		}
+		if !valid {
+			s.Digits[i] = d.Digits[i]
+		}
 	}
 	return s
 }

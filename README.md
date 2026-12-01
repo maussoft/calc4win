@@ -7,9 +7,9 @@ internet, that also calculates with numbers of any size. Written in Go with
 It looks and works like the Calculator: a Standard, a Scientific and a
 Programmer mode, the same keys and shortcuts, a history and a memory, and a
 menu bar like the Calculator of old. There is no account, and nothing is sent
-anywhere. The difference is under the hood. Calculator shows 32 digits and
-counts in words of 64 bits in its programmer mode; calc4win has no machine
-words and no floating point numbers anywhere. Every number is an exact fraction
+anywhere. The difference is under the hood. Calculator shows 16 digits, or 32
+in its scientific mode, and counts in words of 64 bits in its programmer mode;
+calc4win has no machine words and no floating point numbers anywhere. Every number is an exact fraction
 of two whole numbers of any size, and is shown with all its digits: 100! has
 158 of them, 2^4096 has 1234, and a hex number is as long as you type it.
 
@@ -56,10 +56,12 @@ no date calculation, no graphs and no currency rates.
   the way: 1 ÷ 3 × 3 is 1 and 0.1 + 0.2 is 0.3.
 - A whole number is shown in full, whatever its size. So is a fraction that
   ends, like 1 ÷ 1024 = 0.0009765625.
-- A number that does not end, like 1 ÷ 3 or √2, is shown rounded to 32
-  digits, with an exponent when it is larger or smaller than that many
-  digits can show. View, Precision sets it to 64 up to 1024 digits; the
-  number in the display follows. Inside, 1 ÷ 3 stays a third.
+- A number that does not end, like 1 ÷ 3 or √2, is shown rounded: to 16
+  digits in the standard mode and to 32 in the scientific mode, as in
+  Calculator, with an exponent when it is larger or smaller than that many
+  digits can show. View, Precision sets it for the mode you are in, up to
+  1024 digits; the number in the display follows. Inside, 1 ÷ 3 stays a
+  third.
 - Roots, logarithms and the other functions give an exact number where there
   is one: √16 is 4, the cube root of −27 is −3, log 1000 is 3, sin 30° is 0.5
   and 5! is 120. Where there is none, as for √2 or sin 1, the number is worked
@@ -176,8 +178,8 @@ It runs on 64-bit Windows 10 and 11.
 
 ## Data
 
-Settings (mode, precision, digit grouping, history, always on top, angle
-unit, base and the window position and size per mode) are in
+Settings (mode, precision per mode, digit grouping, history, always on top,
+angle unit, base and the window position and size per mode) are in
 `%APPDATA%\calc4win\settings.json`.
 The history and the memory are kept while the window is open and nowhere else.
 The only network access is the update check you start yourself.
