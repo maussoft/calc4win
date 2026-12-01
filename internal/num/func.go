@@ -229,7 +229,12 @@ func (c *Ctx) pow(x, y Num) Num {
 		return Num{}
 	}
 	if c.Integer {
-		return fromInt(intPow(intOf(x), intOf(y)))
+		xi, yi := intOf(x), intOf(y)
+		if w := c.width(); w > 0 && yi.Sign() > 0 {
+			// Only the bits of the size count, so no power is too large.
+			return c.sizeOf(Big(new(big.Int).Exp(unsigned(xi, w), yi, new(big.Int).Lsh(intOne, w))))
+		}
+		return fromInt(intPow(xi, yi))
 	}
 	p := c.prec()
 	if y.IsInt() {
@@ -277,7 +282,7 @@ func (c *Ctx) pow(x, y Num) Num {
 // Pow returns x to the power y.
 func (c *Ctx) Pow(x, y Num) (z Num, err error) {
 	defer catch(&err)
-	return c.pow(x, y), nil
+	return c.sizeOf(c.pow(c.sizeOf(x), c.sizeOf(y))), nil
 }
 
 // Root returns the y-th root of x.

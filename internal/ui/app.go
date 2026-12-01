@@ -43,8 +43,11 @@ const (
 	cmdMemSub
 	cmdMemRecall
 	cmdMemClear
-	cmdPrecision // and the ones after it, one for each of config.Precisions
+	cmdBits // and the ones after it, one for each of bitSizes
 )
+
+// cmdPrecision and the ones after it are one for each of config.Precisions.
+const cmdPrecision = cmdBits + 16
 
 // App is the main window with its calculator.
 type App struct {
@@ -119,6 +122,7 @@ func (a *App) newEngine() {
 		a.eng.Process([]calc.Cmd{calc.Deg, calc.Rad, calc.Grad}[a.cfg.Angle])
 	case calc.Programmer:
 		a.eng.Process(radixCmd(a.cfg.Radix))
+		a.eng.Process(calc.BitsCmd(a.cfg.Bits))
 	}
 }
 
@@ -152,6 +156,7 @@ func buildMenu() win.HMENU {
 		digits = append(digits, cmdPrecision+uint16(i), fmt.Sprintf("&%d Digits", p))
 	}
 	precision := popup("", digits...)
+	bits := popup("", bitsItems()...)
 	popup("&View",
 		cmdStandard, "&Standard\tAlt+1",
 		cmdScientific, "S&cientific\tAlt+2",
@@ -161,6 +166,7 @@ func buildMenu() win.HMENU {
 		nil,
 		cmdGrouping, "Digit &Grouping",
 		precision, "P&recision",
+		bits, "&Bits",
 		nil,
 		cmdOnTop, "Always on &Top")
 	popup("&Edit",
@@ -174,6 +180,21 @@ func buildMenu() win.HMENU {
 		nil,
 		cmdAbout, "&About "+appName)
 	return bar
+}
+
+// bitsItems returns the sizes for a menu: the command and the text of
+// each. The function keys are those of the Windows Calculator.
+func bitsItems() []any {
+	keys := map[int]string{8: "\tF4", 16: "\tF3", 32: "\tF2", 64: "\tF12"}
+	var items []any
+	for i, bits := range bitSizes {
+		text := "&No Limit"
+		if bits > 0 {
+			text = "&" + strconv.Itoa(bits) + " Bit" + keys[bits]
+		}
+		items = append(items, cmdBits+uint16(i), text)
+	}
+	return items
 }
 
 // accelerators are the keys of the menus and of the memory. The keys of
@@ -284,6 +305,9 @@ func (a *App) events() {
 	for i, digits := range config.Precisions {
 		commands[cmdPrecision+uint16(i)] = func() { a.setPrecision(digits) }
 	}
+	for i, bits := range bitSizes {
+		commands[cmdBits+uint16(i)] = func() { a.setBits(bits) }
+	}
 	for id, fn := range commands {
 		on.WmCommandAccelMenu(id, fn)
 	}
@@ -332,7 +356,7 @@ func (a *App) layout() {
 
 // gridSize returns the number of columns and rows of keys of a mode.
 func gridSize(mode calc.Mode) (cols, rows int32) {
-	return map[calc.Mode]int32{calc.Standard: 4, calc.Scientific: 8, calc.Programmer: 6}[mode], 6
+	return map[calc.Mode]int32{calc.Standard: 4, calc.Scientific: 8, calc.Programmer: 7}[mode], 6
 }
 
 // extraRows is the height of what the keypad of a mode has above its keys.
@@ -467,22 +491,30 @@ func (a *App) toggleHistory() {
 func (a *App) updateMenu(m win.HMENU) {
 	procCheckMenuRadioItem.Call(uintptr(m), uintptr(cmdStandard), uintptr(cmdProgrammer), uintptr(cmdStandard)+uintptr(a.cfg.Mode), 0) // MF_BYCOMMAND
 	// The precision is that of the mode. Whole numbers are never rounded,
-	// so the programmer mode has none.
-	rounds := a.mode() != calc.Programmer
-	for i, p := range config.Precisions {
-		id := cmdPrecision + uint16(i)
-		enableItems(m, rounds, id)
-		m.CheckMenuItemByCmd(false, id)
-		if rounds && p == a.cfg.ModeDigits() {
-			last := cmdPrecision + uint16(len(config.Precisions)-1)
-			procCheckMenuRadioItem.Call(uintptr(m), uintptr(cmdPrecision), uintptr(last), uintptr(id), 0)
-		}
-	}
+	// so the programmer mode has none. It has the size of its numbers.
+	whole := a.mode() == calc.Programmer
+	choose(m, cmdPrecision, config.Precisions, !whole, a.cfg.ModeDigits())
+	choose(m, cmdBits, bitSizes, whole, a.eng.Bits())
 	m.CheckMenuItemByCmd(a.cfg.History, cmdHistory)
 	m.CheckMenuItemByCmd(a.cfg.Grouping, cmdGrouping)
 	m.CheckMenuItemByCmd(a.cfg.OnTop, cmdOnTop)
 	enableItems(m, canPaste(), cmdPaste)
 	enableItems(m, len(a.hist.items) > 0, cmdClearHistory)
+}
+
+// choose marks the one that is set of the menu items that are a choice of
+// values, the first of which has the command first. Without enable the
+// items are grey and none is marked.
+func choose(m win.HMENU, first uint16, values []int, enable bool, value int) {
+	last := first + uint16(len(values)-1)
+	for i, v := range values {
+		id := first + uint16(i)
+		enableItems(m, enable, id)
+		m.CheckMenuItemByCmd(false, id)
+		if enable && v == value {
+			procCheckMenuRadioItem.Call(uintptr(m), uintptr(first), uintptr(last), uintptr(id), 0) // MF_BYCOMMAND
+		}
+	}
 }
 
 // contextMenu shows the menu of the display.
@@ -493,6 +525,20 @@ func (a *App) contextMenu(pt win.POINT) {
 	appendMenu(m, mfString, uintptr(cmdPaste), "&Paste")
 	enableItems(m, canPaste(), cmdPaste)
 	m.TrackPopupMenu(co.TPM_RIGHTBUTTON, int(pt.X), int(pt.Y), a.wnd.Hwnd())
+}
+
+// bitsMenu shows the sizes of a number, above the key that has the size.
+func (a *App) bitsMenu(key win.RECT) {
+	m, _ := win.CreatePopupMenu()
+	defer m.DestroyMenu()
+	items := bitsItems()
+	for i := 0; i < len(items); i += 2 {
+		appendMenu(m, mfString, uintptr(items[i].(uint16)), items[i+1].(string))
+	}
+	choose(m, cmdBits, bitSizes, true, a.eng.Bits())
+	pt := win.POINT{X: key.Left, Y: key.Top}
+	a.pad.Hwnd().ClientToScreenPt(&pt)
+	m.TrackPopupMenu(co.TPM_BOTTOMALIGN|co.TPM_RIGHTBUTTON, int(pt.X), int(pt.Y), a.wnd.Hwnd())
 }
 
 // ---- the display ----
@@ -544,6 +590,9 @@ func (a *App) update(toEnd bool) {
 	var info []string
 	if a.mem.Set {
 		info = append(info, "M")
+	}
+	if e.Carry() {
+		info = append(info, "carry")
 	}
 	if !isErr {
 		number = a.shown(text, e.Radix())
@@ -633,13 +682,17 @@ func (a *App) padKeys() (bases, memory []keyDef, grid [][]keyDef) {
 			{fn("floor", calc.Floor), fn("ceil", calc.Ceil), fn("rand", calc.Rand), pick(fn("dms", calc.DMS), fn("deg", calc.Degrees))},
 		}
 	case calc.Programmer:
+		// The size of a number, and the keys that only a number with a size
+		// has: without one there is no left bit to turn around.
+		size := keyDef{label: bitsLabel(e.Bits()), act: actBits}
+		sized := func(label string, cmd calc.Cmd) keyDef { return keyDef{label: label, cmd: cmd, off: e.Bits() == 0} }
 		left = [][]keyDef{
-			{digit(10), fn("AND", calc.And)},
-			{digit(11), fn("OR", calc.Or)},
-			{digit(12), fn("XOR", calc.Xor)},
-			{digit(13), fn("NOT", calc.Not)},
-			{digit(14), fn("Lsh", calc.Lsh)},
-			{digit(15), fn("Rsh", calc.Rsh)},
+			{digit(10), fn("AND", calc.And), fn("OR", calc.Or)},
+			{digit(11), fn("XOR", calc.Xor), fn("NOT", calc.Not)},
+			{digit(12), fn("Lsh", calc.Lsh), fn("Rsh", calc.Rsh)},
+			{digit(13), sized("RoL", calc.RoL), sized("RoR", calc.RoR)},
+			{digit(14), sized("RcL", calc.RcL), sized("RcR", calc.RcR)},
+			{digit(15), size, sized(">>>", calc.URsh)},
 		}
 		right = append([][]keyDef{
 			append([]keyDef{fn("mod", calc.Mod)}, clear...),
@@ -651,7 +704,7 @@ func (a *App) padKeys() (bases, memory []keyDef, grid [][]keyDef) {
 		}{{"HEX", 16}, {"DEC", 10}, {"OCT", 8}, {"BIN", 2}} {
 			row := keyDef{label: b.name, cmd: radixCmd(b.radix), style: styleBase, on: e.Radix() == b.radix}
 			if e.Err() == "" {
-				head, more := e.Head(b.radix, 96)
+				head, more := e.Head(b.radix, 128) // all bits of the largest size
 				row.value = a.shown(head, b.radix)
 				if more {
 					row.value += "…"
@@ -680,6 +733,8 @@ func (a *App) keyPressed(key keyDef) {
 		a.pad.Rebuild()
 	case actAngle:
 		a.press([]calc.Cmd{calc.Rad, calc.Grad, calc.Deg}[a.eng.Angle()])
+	case actBits:
+		a.bitsMenu(key.rc)
 	default:
 		a.press(key.cmd)
 	}
@@ -698,7 +753,13 @@ func (a *App) press(c calc.Cmd) {
 	if c >= calc.Percent && c <= calc.Degrees {
 		a.second, a.hyp = false, false // they are for one key
 	}
-	a.cfg.Angle, a.cfg.Radix = int(a.eng.Angle()), a.eng.Radix()
+	// A mode keeps what is its own: the other modes do not have it.
+	switch a.mode() {
+	case calc.Scientific:
+		a.cfg.Angle = int(a.eng.Angle())
+	case calc.Programmer:
+		a.cfg.Radix, a.cfg.Bits = a.eng.Radix(), a.eng.Bits()
+	}
 	a.update(false)
 }
 
@@ -763,6 +824,14 @@ func (a *App) onKeyDown(vk co.VK) {
 			c = calc.Oct
 		case co.VK_F8:
 			c = calc.Bin
+		case co.VK_F2:
+			c = calc.Bits32
+		case co.VK_F3:
+			c = calc.Bits16
+		case co.VK_F4:
+			c = calc.Bits8
+		case co.VK_F12:
+			c = calc.Bits64
 		}
 	}
 	if c != calc.None {
@@ -804,6 +873,14 @@ func (a *App) setPrecision(digits int) {
 	}
 	a.eng.SetDigits(digits)
 	a.update(false)
+}
+
+// setBits gives the numbers of the programmer mode a size in bits, or
+// none with 0.
+func (a *App) setBits(bits int) {
+	if a.mode() == calc.Programmer {
+		a.press(calc.BitsCmd(bits))
+	}
 }
 
 // recall puts a number from the history in the display.
@@ -858,8 +935,6 @@ func (a *App) paste() {
 	if len(keys) > 50000 {
 		defer waitCursor()()
 	}
-	for _, c := range keys {
-		a.eng.Process(c)
-	}
+	a.eng.Paste(keys)
 	a.update(false)
 }

@@ -110,6 +110,9 @@ type Ctx struct {
 	// Integer is for whole numbers only, as in the programmer mode: a
 	// division drops its remainder and nothing is ever approximated.
 	Integer bool
+	// Bits is the size of a whole number, see Sizes, or 0 for no size. It
+	// counts with Integer only.
+	Bits int
 }
 
 func (c *Ctx) digits() int {
@@ -372,14 +375,21 @@ func fromInt(i *big.Int) Num {
 }
 
 // shift moves the bits of a by n places, to the left for a positive n. A
-// negative number is taken as two's complement of endless width: shifting
-// right keeps its sign.
-func shift(a, n Num) Num {
+// negative number is taken as two's complement with ones without end in
+// front: shifting right keeps its sign. With a size, what leaves on the
+// left is gone.
+func (c *Ctx) shift(a, n Num) Num {
 	x, by := intOf(a), intOf(n)
 	if x.Sign() == 0 || by.Sign() == 0 {
 		return Num{q: new(big.Rat).SetInt(x)}
 	}
 	if by.Sign() > 0 {
+		if w := c.width(); w > 0 {
+			if by.Cmp(big.NewInt(int64(w))) >= 0 {
+				return Num{}
+			}
+			return c.sizeOf(Big(new(big.Int).Lsh(x, uint(by.Int64()))))
+		}
 		if !by.IsInt64() || by.Int64() > MaxBits || x.BitLen()+int(by.Int64()) > MaxBits {
 			panic(ErrOverflow)
 		}
@@ -397,31 +407,31 @@ func shift(a, n Num) Num {
 // Add returns a + b.
 func (c *Ctx) Add(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return c.add(a, b), nil
+	return c.sizeOf(c.add(c.sizeOf(a), c.sizeOf(b))), nil
 }
 
 // Sub returns a - b.
 func (c *Ctx) Sub(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return c.add(a, Neg(b)), nil
+	return c.sizeOf(c.add(c.sizeOf(a), Neg(c.sizeOf(b)))), nil
 }
 
 // Mul returns a × b.
 func (c *Ctx) Mul(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return c.mul(a, b), nil
+	return c.sizeOf(c.mul(c.sizeOf(a), c.sizeOf(b))), nil
 }
 
 // Div returns a ÷ b.
 func (c *Ctx) Div(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return c.div(a, b), nil
+	return c.sizeOf(c.div(c.sizeOf(a), c.sizeOf(b))), nil
 }
 
 // Mod returns the remainder of a ÷ b.
 func (c *Ctx) Mod(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return c.mod(a, b), nil
+	return c.sizeOf(c.mod(c.sizeOf(a), c.sizeOf(b))), nil
 }
 
 // FracPart returns what follows the point: a minus its whole part.
@@ -433,35 +443,35 @@ func (c *Ctx) FracPart(a Num) (z Num, err error) {
 // And returns the bits that are set in both a and b.
 func (c *Ctx) And(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return fromInt(new(big.Int).And(intOf(a), intOf(b))), nil
+	return c.sizeOf(fromInt(new(big.Int).And(intOf(a), intOf(b)))), nil
 }
 
 // Or returns the bits that are set in a or in b.
 func (c *Ctx) Or(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return fromInt(new(big.Int).Or(intOf(a), intOf(b))), nil
+	return c.sizeOf(fromInt(new(big.Int).Or(intOf(a), intOf(b)))), nil
 }
 
 // Xor returns the bits that are set in a or in b, and not in both.
 func (c *Ctx) Xor(a, b Num) (z Num, err error) {
 	defer catch(&err)
-	return fromInt(new(big.Int).Xor(intOf(a), intOf(b))), nil
+	return c.sizeOf(fromInt(new(big.Int).Xor(intOf(a), intOf(b)))), nil
 }
 
 // Not flips all bits of a, which is -a-1.
 func (c *Ctx) Not(a Num) (z Num, err error) {
 	defer catch(&err)
-	return fromInt(new(big.Int).Not(intOf(a))), nil
+	return c.sizeOf(fromInt(new(big.Int).Not(intOf(a)))), nil
 }
 
 // Lsh shifts a to the left by n bits.
 func (c *Ctx) Lsh(a, n Num) (z Num, err error) {
 	defer catch(&err)
-	return shift(a, n), nil
+	return c.shift(c.sizeOf(a), c.sizeOf(n)), nil
 }
 
-// Rsh shifts a to the right by n bits.
+// Rsh shifts a to the right by n bits and keeps its sign.
 func (c *Ctx) Rsh(a, n Num) (z Num, err error) {
 	defer catch(&err)
-	return shift(a, Neg(Trunc(n))), nil
+	return c.shift(c.sizeOf(a), Neg(Trunc(c.sizeOf(n)))), nil
 }

@@ -34,6 +34,7 @@ const (
 	actSecond        // the other functions of the keys
 	actHyp           // hyperbolic functions
 	actAngle         // degrees, radians, gradians
+	actBits          // the size of a number in bits
 )
 
 // keyDef is a key. In a label ^{..} is written raised and _{..} lowered;

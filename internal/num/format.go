@@ -12,11 +12,16 @@ import (
 // Text returns the number in a base (2, 8, 10 or 16), without grouping,
 // with "-" for negative and "." as the decimal point. In base 10 sci
 // asks for the form with an exponent, 1.5e+10. Other bases show the whole
-// part only.
+// part only, and the bits of a number that has a size.
 func (c *Ctx) Text(a Num, base int, sci bool) string {
 	if base != 10 {
-		return strings.ToUpper(a.BigInt().Text(base))
+		i := a.BigInt()
+		if w := c.width(); w > 0 {
+			i = unsigned(i, w) // the bits: -1 is FF
+		}
+		return strings.ToUpper(i.Text(base))
 	}
+	a = c.Wrap(a)
 	if a.Sign() == 0 {
 		return "0"
 	}
@@ -262,6 +267,13 @@ const MaxExponent = 99999
 // gives of such a number may be rounded.
 func (c *Ctx) Head(a Num, base, digits int) (head string, more bool) {
 	i := a.BigInt()
+	if w := c.width(); w > 0 {
+		if base == 10 {
+			i = signed(i, w)
+		} else {
+			i = unsigned(i, w)
+		}
+	}
 	neg := i.Sign() < 0
 	i.Abs(i)
 	bits := map[int]int{2: 1, 8: 3, 16: 4}[base]

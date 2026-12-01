@@ -86,6 +86,11 @@ func TestCharKey(t *testing.T) {
 		{'\b', calc.Scientific, 10, false, calc.Back},
 		{'(', calc.Standard, 10, false, calc.None},
 		{'<', calc.Programmer, 10, false, calc.Lsh},
+		{'j', calc.Programmer, 16, false, calc.RoL},
+		{'k', calc.Programmer, 16, false, calc.RoR},
+		{'J', calc.Programmer, 16, false, calc.RcL},
+		{'K', calc.Programmer, 16, false, calc.RcR},
+		{'j', calc.Scientific, 10, false, calc.None},
 	} {
 		got, ok := charKey(tc.ch, tc.mode, tc.radix, tc.ctrl)
 		if got != tc.want || ok != (tc.want != calc.None) {
@@ -94,13 +99,27 @@ func TestCharKey(t *testing.T) {
 	}
 }
 
+func TestBitsLabel(t *testing.T) {
+	var got []string
+	for _, bits := range bitSizes {
+		got = append(got, bitsLabel(bits))
+	}
+	if want := "8 bit, 16 bit, 32 bit, 64 bit, 128 bit, ∞ bit"; strings.Join(got, ", ") != want {
+		t.Errorf("the sizes are %s, want %s", strings.Join(got, ", "), want)
+	}
+}
+
 // paste types text into a calculator and returns the display.
 func paste(mode calc.Mode, radix int, dec, sep rune, text string) string {
+	return pasteSized(mode, radix, 0, dec, sep, text)
+}
+
+// pasteSized does so in a programmer mode with numbers of a size in bits.
+func pasteSized(mode calc.Mode, radix, bits int, dec, sep rune, text string) string {
 	e := calc.New(mode, nil, 32)
 	e.Process(map[int]calc.Cmd{2: calc.Bin, 8: calc.Oct, 10: calc.Dec, 16: calc.Hex}[radix])
-	for _, c := range pasteKeys(text, mode, radix, dec, sep) {
-		e.Process(c)
-	}
+	e.Process(calc.BitsCmd(bits))
+	e.Paste(pasteKeys(text, mode, radix, dec, sep))
 	if e.Err() != "" {
 		return e.Err()
 	}
@@ -164,6 +183,34 @@ func TestPaste(t *testing.T) {
 	} {
 		if got := paste(tc.mode, tc.radix, tc.dec, tc.sep, tc.text); got != tc.want {
 			t.Errorf("paste %q (mode %d, base %d, decimal %q): %s, want %s", tc.text, tc.mode, tc.radix, tc.dec, got, tc.want)
+		}
+	}
+	// Numbers of a size.
+	for _, tc := range []struct {
+		radix, bits int
+		text, want  string
+	}{
+		{16, 8, "0xFF", "FF"},
+		{16, 8, "-0x10", "F0"},
+		{16, 16, "0xFF + 1 =", "100"},
+		{16, 8, "0xFF + 1 =", "0"},
+		{10, 8, "-128", "-128"},
+		{10, 8, "127", "127"},
+		{10, 8, "100 + 100 =", "-56"},
+		// A number that does not fit is cut to size, not to its first digits.
+		{10, 8, "200 + 100 =", "44"},
+		{10, 8, "200", "-56"},
+		{10, 8, "-200", "56"},
+		{10, 16, "70000 - 1 =", "4463"},
+		{16, 8, "0x1FF", "FF"},
+		{16, 8, "100 + 100 =", "0"},
+		{16, 8, "1234 + 1 =", "35"},
+		{2, 8, "111100001111", "1111"},
+		{10, 64, "-9223372036854775808", "-9223372036854775808"},
+		{2, 8, "0b1000_0001", "10000001"},
+	} {
+		if got := pasteSized(calc.Programmer, tc.radix, tc.bits, '.', ',', tc.text); got != tc.want {
+			t.Errorf("paste %q (base %d, %d bits): %s, want %s", tc.text, tc.radix, tc.bits, got, tc.want)
 		}
 	}
 	long := strings.Repeat("9", 5000)

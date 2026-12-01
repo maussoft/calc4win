@@ -17,7 +17,8 @@ const (
 	// 1 + 2 × 3 is 7.
 	Scientific
 	// Programmer is for whole numbers in base 2, 8, 10 and 16, with the
-	// order of operations and the bit operators.
+	// order of operations and the bit operators. The numbers have no size,
+	// or one of 8 to 128 bits.
 	Programmer
 )
 
@@ -44,6 +45,8 @@ type Engine struct {
 	fe           bool
 	radix        int
 	angle        num.Angle
+	carry        bool // the bit that RcL and RcR turn through
+	pasting      bool // the keys come from text, see Paste
 
 	currentVal num.Num // the number in the display
 	lastVal    num.Num // the number before the operator
@@ -108,7 +111,7 @@ func (e *Engine) Expression() string { return e.shown }
 func (e *Engine) Value() num.Num {
 	if e.record {
 		if v, err := e.input.value(e.radix); err == nil {
-			return v
+			return e.ctx.Wrap(v)
 		}
 	}
 	return e.currentVal
@@ -126,6 +129,13 @@ func (e *Engine) Recording() bool { return e.record }
 
 // Radix returns the base of the display: 2, 8, 10 or 16.
 func (e *Engine) Radix() int { return e.radix }
+
+// Bits returns the size of a number in the programmer mode, or 0 when it
+// has none.
+func (e *Engine) Bits() int { return e.ctx.Bits }
+
+// Carry reports whether the bit that RcL and RcR turn through is set.
+func (e *Engine) Carry() bool { return e.carry }
 
 // Angle returns the unit of angles.
 func (e *Engine) Angle() num.Angle { return e.angle }
@@ -177,7 +187,7 @@ func (e *Engine) displayNum() {
 			e.setError(num.ErrOverflow)
 			return
 		}
-		e.currentVal = v
+		e.currentVal = e.ctx.Wrap(v) // what does not fit in the size is dropped
 	}
 	if e.textValid && e.textOf == e.currentVal && e.textRadix == e.radix && e.textFE == e.fe {
 		return
@@ -292,23 +302,19 @@ func (e *Engine) Process(c Cmd) {
 			return
 		}
 	}
-	if isDigit(c) && int(c-Digit0) >= e.radix {
+	if isDigit(c) && int(c-Digit0) >= e.radix || needsBits(c) && e.ctx.Bits == 0 {
 		e.reject(c)
 		return
 	}
 
 	// From typing a number to showing one, and back.
 	if e.record {
-		if isBinary(c) || isUnary(c) || isMemory(c) || isRadix(c) || isAngle(c) ||
-			c == FE || c == Pi || c == Euler || c == Rand || c == Equals || c == OpenParen || c == CloseParen {
-			e.record = false
-			v, err := e.input.value(e.radix)
-			if err != nil {
-				e.setError(err)
+		if isBinary(c) || isUnary(c) || isMemory(c) || isRadix(c) || isAngle(c) || isBits(c) ||
+			c == FE || c == Pi || c == Euler || c == Rand || c == Equals || c == OpenParen || c == CloseParen ||
+			c == Sign && e.bitsShown() {
+			if !e.entered() {
 				return
 			}
-			e.currentVal = v
-			e.displayNum() // 3.000 becomes 3
 		}
 	} else if isDigit(c) || c == Point {
 		e.record = true
@@ -322,6 +328,11 @@ func (e *Engine) Process(c Cmd) {
 			e.reject(c)
 			return
 		}
+		if !e.inputFits() {
+			e.input.backspace()
+			e.reject(c)
+			return
+		}
 		e.displayNum()
 	case isBinary(c):
 		e.binary(c)
@@ -329,6 +340,66 @@ func (e *Engine) Process(c Cmd) {
 		e.unary(c)
 	default:
 		e.other(c)
+	}
+}
+
+// entered ends the typing of a number, which becomes the number in the
+// display. It reports false when it is not a number that can be kept.
+func (e *Engine) entered() bool {
+	e.record = false
+	v, err := e.input.value(e.radix)
+	if err != nil {
+		e.setError(err)
+		return false
+	}
+	e.currentVal = v
+	e.displayNum() // 3.000 becomes 3
+	return true
+}
+
+// Paste handles the keys of text that was pasted. A number in it that
+// does not fit in the size is cut to size, as a number from the memory is.
+// Refusing its last digits, as when it is typed, would make it another
+// number.
+func (e *Engine) Paste(keys []Cmd) {
+	e.pasting = true
+	for _, c := range keys {
+		e.Process(c)
+	}
+	e.pasting = false
+	if e.record && e.err == "" && !e.inputFits() {
+		e.entered()
+	}
+}
+
+// bitsShown reports whether the display shows the bits of a number with a
+// size, where there is no minus sign: ± then gives the number that is the
+// negative one, 5 becomes FB in 8 bits.
+func (e *Engine) bitsShown() bool { return e.ctx.Bits > 0 && e.radix != 10 }
+
+// inputFits reports whether the number that is typed fits in the size.
+func (e *Engine) inputFits() bool {
+	if e.ctx.Bits == 0 || e.pasting {
+		return true
+	}
+	v, err := e.input.value(e.radix)
+	return err == nil && e.ctx.Fits(v, e.radix)
+}
+
+// rewrite writes the numbers of the expression again, also in the
+// expression that = finished, after the base or the size changed.
+func (e *Engine) rewrite() {
+	tokens := e.expr.tokens
+	if len(tokens) == 0 && e.shown != "" {
+		tokens = e.done
+	}
+	for i, t := range tokens {
+		if t.val != nil {
+			tokens[i].text = abbreviate(e.ctx.Text(*t.val, e.radix, false))
+		}
+	}
+	if len(tokens) > 0 {
+		e.shown = (&expression{tokens: tokens}).String()
 	}
 }
 
@@ -441,6 +512,7 @@ func (e *Engine) other(c Cmd) {
 		e.openParens, e.precOpCount = 0, 0
 		e.tempCom, e.lastCom, e.opCode, e.prevOpCode = None, None, None, None
 		e.noPrevEqu = true
+		e.carry = false
 		e.expr.reset()
 		e.shown = ""
 		e.clearTemporaryValues()
@@ -468,19 +540,20 @@ func (e *Engine) other(c Cmd) {
 		}
 		e.radix = map[Cmd]int{Hex: 16, Dec: 10, Oct: 8, Bin: 2}[c]
 		e.displayNum()
-		// The numbers of the expression change with the base, also in the
-		// expression that = finished.
-		tokens := e.expr.tokens
-		if len(tokens) == 0 && e.shown != "" {
-			tokens = e.done
+		e.rewrite() // the numbers of the expression change with the base
+
+	case BitsAny, Bits8, Bits16, Bits32, Bits64, Bits128:
+		if !e.integer {
+			return
 		}
-		for i, t := range tokens {
-			if t.val != nil {
-				tokens[i].text = abbreviate(e.ctx.Text(*t.val, e.radix, false))
-			}
-		}
-		if len(tokens) > 0 {
-			e.shown = (&expression{tokens: tokens}).String()
+		// A number that gets less bits loses the ones on the left; one that
+		// gets more keeps its sign.
+		e.ctx.Bits = bitsOf[c]
+		e.carry = false
+		e.textValid = false
+		if e.err == "" {
+			e.displayNum()
+			e.rewrite()
 		}
 
 	case Deg, Rad, Grad:
@@ -489,6 +562,11 @@ func (e *Engine) other(c Cmd) {
 	case Sign:
 		if e.record {
 			e.input.toggleSign()
+			if !e.inputFits() { // 128 after -128 in 8 bits
+				e.input.toggleSign()
+				e.reject(c)
+				return
+			}
 			e.displayNum()
 			return
 		}
@@ -739,6 +817,16 @@ func (e *Engine) doOperation(op Cmd, cur, last num.Num) num.Num {
 		z, err = c.Lsh(last, cur)
 	case Rsh:
 		z, err = c.Rsh(last, cur)
+	case URsh:
+		z, err = c.URsh(last, cur)
+	case RoL:
+		z, err = c.RoL(last, cur)
+	case RoR:
+		z, err = c.RoR(last, cur)
+	case RcL:
+		z, e.carry, err = c.RcL(last, cur, e.carry)
+	case RcR:
+		z, e.carry, err = c.RcR(last, cur, e.carry)
 	default:
 		return cur
 	}

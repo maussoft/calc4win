@@ -32,6 +32,7 @@ type Settings struct {
 	OnTop    bool   `json:"alwaysOnTop"`
 	Angle    int    `json:"angle"` // 0 degrees, 1 radians, 2 gradians
 	Radix    int    `json:"radix"` // of the programmer mode
+	Bits     int    `json:"bits"`  // of a number in the programmer mode; 0 is no size
 
 	// The window, in pixels. Each mode has its own size, without the
 	// history; a width of 0 is the default size.
@@ -92,6 +93,11 @@ func Load(dir string) *Settings {
 	case 2, 8, 10, 16:
 	default:
 		s.Radix = d.Radix
+	}
+	switch s.Bits {
+	case 0, 8, 16, 32, 64, 128:
+	default:
+		s.Bits = d.Bits
 	}
 	for i, digits := range s.Digits {
 		valid := false

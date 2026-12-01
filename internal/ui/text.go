@@ -5,10 +5,12 @@ package ui
 // calculator and how pasted text becomes keys. Tested on any platform.
 
 import (
+	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/mevdschee/calc4win/internal/calc"
+	"github.com/mevdschee/calc4win/internal/num"
 )
 
 // groupSize is the number of digits between two separators in a base.
@@ -73,6 +75,20 @@ func digitCount(s string, radix int) int {
 	return len(s) - strings.Count(s, "-") - strings.Count(s, ".")
 }
 
+// ---- the size of a number ----
+
+// bitSizes are the sizes in bits that a number of the programmer mode can
+// have, in the order of the menu; 0 is no size.
+var bitSizes = append(append([]int{}, num.Sizes...), 0)
+
+// bitsLabel is how the key of the size reads.
+func bitsLabel(bits int) string {
+	if bits == 0 {
+		return "∞ bit"
+	}
+	return strconv.Itoa(bits) + " bit"
+}
+
 // ---- the keyboard ----
 
 // charKey returns the key of the calculator for a character that is typed.
@@ -132,6 +148,7 @@ func charKey(ch rune, mode calc.Mode, radix int, ctrl bool) (calc.Cmd, bool) {
 		keys = map[rune]calc.Cmd{
 			'%': calc.Mod, '(': calc.OpenParen, ')': calc.CloseParen, '^': calc.Xor, '|': calc.Or, '&': calc.And,
 			'~': calc.Not, '<': calc.Lsh, '>': calc.Rsh, 'y': calc.Pow,
+			'j': calc.RoL, 'k': calc.RoR, 'J': calc.RcL, 'K': calc.RcR,
 		}
 	}
 	c, ok := keys[ch]

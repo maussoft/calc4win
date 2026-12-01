@@ -12,6 +12,8 @@ in its scientific mode, and counts in words of 64 bits in its programmer mode;
 calc4win has no machine words and no floating point numbers anywhere. Every number is an exact fraction
 of two whole numbers of any size, and is shown with all its digits: 100! has
 158 of them, 2^4096 has 1234, and a hex number is as long as you type it.
+When a number has to wrap around as it does in a processor, the programmer
+mode can give its numbers 8, 16, 32, 64 or 128 bits.
 
 ![calc4win](screenshot.png)
 
@@ -24,8 +26,9 @@ of two whole numbers of any size, and is shown with all its digits: 100! has
   hyperbolic forms, in degrees, radians or gradians, n!, π and e, mod, |x|,
   floor and ceil, rand, numbers with an exponent (exp) and the F-E notation.
 - Programmer mode: whole numbers in hex, decimal, octal and binary, shown in
-  all four at once, with AND, OR, XOR, NOT, Lsh, Rsh, mod and powers. There
-  is no word size, see below.
+  all four at once, with AND, OR, XOR, NOT, Lsh, Rsh, mod and powers. The
+  numbers have no size, or one of 8, 16, 32, 64 or 128 bits. With a size
+  there are also >>>, RoL, RoR, RcL and RcR, see below.
 - The expression above the number, and a history (Ctrl+H) of what was
   calculated; a click on a line brings its outcome back.
 - A memory: MS, MR, M+, M− and MC. It is shared by the three modes.
@@ -41,12 +44,13 @@ of two whole numbers of any size, and is shown with all its digits: 100! has
   it, or opens the download page in a portable copy. Nothing is checked
   automatically.
 
-Where it differs from Calculator on purpose: numbers have no fixed size, the
-programmer mode has no word sizes and so no rotate keys, the functions of the
-scientific mode are all on the keypad instead of in menus, a number typed
-after a closing bracket multiplies (as one before an opening bracket does),
-the expression stays when you change the base, and there are no converters,
-no date calculation, no graphs and no currency rates.
+Where it differs from Calculator on purpose: numbers have no fixed size unless
+the programmer mode is given one, which can be 128 bits too, the shifts and
+rotations are all keys and the rotations take a number of bits as Lsh and Rsh
+do, the functions of the scientific mode are all on the keypad instead of in
+menus, a number typed after a closing bracket multiplies (as one before an
+opening bracket does), the expression stays when you change the base, and
+there are no converters, no date calculation, no graphs and no currency rates.
 
 ![calc4win in dark mode](screenshot-dark.png)
 
@@ -71,11 +75,26 @@ no date calculation, no graphs and no currency rates.
   out over lines, the end at the bottom right and the digit groups under each
   other, and the mouse wheel or the arrow keys scroll it. The number of digits
   is above it.
-- In the programmer mode a negative number has a minus sign in every base,
-  because without a word size there is no left bit to keep the sign in. The
-  bit operators take a negative number as two's complement with ones without
-  end in front: NOT 0 is −1, −1 AND FF is FF, and Rsh keeps the sign. A
-  division drops its remainder.
+- In the programmer mode a number has no size, until it is given one. A
+  negative number then has a minus sign in every base, because there is no
+  left bit to keep the sign in. The bit operators take a negative number as
+  two's complement with ones without end in front: NOT 0 is −1, −1 AND FF is
+  FF, and Rsh keeps the sign. A division drops its remainder.
+- The key that reads "∞ bit", or View, Bits, gives the numbers a size of 8,
+  16, 32, 64 or 128 bits. A number is then what a processor has: two's
+  complement, where the left bit is the sign and what does not fit is
+  dropped. In 8 bits 127 + 1 is −128 and 2^8 is 0. Decimal shows a number
+  with its sign, the other bases show its bits: −1 is FF. A digit that makes
+  a typed number too large is refused; a pasted number that does not fit is
+  cut to size, as one from the memory is. ± on a number in hex, octal or
+  binary gives the bits of the negative one: 5 becomes FB. With less bits a
+  number loses the ones on the left, with more it keeps its sign.
+- Some keys need a size to work in. >>> shifts to the right as Rsh does, but
+  brings in zeros where Rsh keeps the sign: 80 Rsh 1 is C0 in 8 bits, 80 >>>
+  1 is 40. RoL and RoR turn the bits around by the number that follows: what
+  leaves on one side comes back on the other, so 81 RoL 1 is 3. RcL and RcR
+  do so through the carry, a bit more on the left, which the display shows
+  as "carry" when it is set; C and another size clear it.
 
 Limits to know about:
 
@@ -84,7 +103,7 @@ Limits to know about:
   that size takes a fraction of a second, a root that comes out even about a
   second. A larger outcome becomes an approximation with an exponent, like
   1.0661218558898819681081822315214e+2525222, and in the programmer mode,
-  where every digit counts, an Overflow.
+  where every digit counts, an Overflow. With a size there is no overflow.
 - The denominator of a fraction can have 262,144 bits. Past that the number
   is an approximation as well, and so is the outcome of dividing two numbers
   of more than half a million bits each, unless it is whole.
@@ -135,8 +154,10 @@ In the programmer mode:
 | ------------------------------------- | ---------------------------------------- |
 | A-F                                   | The digits of hex                        |
 | F5, F6, F7, F8                        | Hex, decimal, octal, binary              |
+| F4, F3, F2, F12                       | 8, 16, 32, 64 bits                       |
 | &, vertical bar, ^, ~                 | AND, OR, XOR, NOT                        |
 | < >                                   | Lsh, Rsh                                 |
+| J, K, Shift+J, Shift+K                | RoL, RoR, RcL, RcR                       |
 | %, Y, ( )                             | mod, x to the power y, brackets          |
 
 ## Install
@@ -179,7 +200,8 @@ It runs on 64-bit Windows 10 and 11.
 ## Data
 
 Settings (mode, precision per mode, digit grouping, history, always on top,
-angle unit, base and the window position and size per mode) are in
+angle unit, base, the bits of the programmer mode and the window position and
+size per mode) are in
 `%APPDATA%\calc4win\settings.json`.
 The history and the memory are kept while the window is open and nowhere else.
 The only network access is the update check you start yourself.
@@ -234,8 +256,8 @@ token from the SimplySign mobile app. SimplySign Desktop is not needed.
 ## Layout
 
 - `internal/num`: the numbers. Exact fractions and approximations on
-  `math/big`, the functions, and numbers as text in base 2, 8, 10 and 16. No
-  user interface, tested on any platform.
+  `math/big`, the functions, whole numbers of a size in bits, and numbers as
+  text in base 2, 8, 10 and 16. No user interface, tested on any platform.
 - `internal/calc`: the calculator. It takes one key at a time and keeps the
   number and the expression that the display shows. No user interface, tested
   on any platform.

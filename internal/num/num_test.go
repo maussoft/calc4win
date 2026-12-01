@@ -90,6 +90,12 @@ func eval(t *testing.T, c *Ctx, expr string) (Num, error) {
 		return c.Lsh(x, y)
 	case "rsh":
 		return c.Rsh(x, y)
+	case "ursh":
+		return c.URsh(x, y)
+	case "rol":
+		return c.RoL(x, y)
+	case "ror":
+		return c.RoR(x, y)
 	case "pi":
 		return c.Pi(), nil
 	case "e":
@@ -448,6 +454,202 @@ func TestInteger(t *testing.T) {
 	}
 	if _, err := c.Add(big, big); err != nil {
 		t.Errorf("no overflow yet: %v", err)
+	}
+}
+
+// TestSized is the arithmetic of the programmer mode with a size: what
+// does not fit in the bits is dropped, and the left bit is the sign.
+func TestSized(t *testing.T) {
+	for _, tc := range []struct {
+		bits       int
+		expr, want string
+	}{
+		{8, "add 127 1", "-128"},
+		{8, "add 100 100", "-56"},
+		{8, "sub -128 1", "127"},
+		{8, "mul 16 16", "0"},
+		{8, "mul -1 -128", "-128"},
+		{8, "div -128 -1", "-128"},
+		{8, "div -7 2", "-3"},
+		{8, "mod -7 2", "-1"},
+		{8, "add 200 0", "-56"}, // a number from outside is cut to size first
+		{8, "div 300 2", "22"},
+		{16, "add 32767 1", "-32768"},
+		{32, "mul 65536 65536", "0"},
+		{32, "mul 65535 65537", "-1"},
+		{64, "add 9223372036854775807 1", "-9223372036854775808"},
+		{64, "mul 4294967296 4294967296", "0"},
+		{128, "add 170141183460469231731687303715884105727 1", "-170141183460469231731687303715884105728"},
+		{128, "mul 18446744073709551616 18446744073709551616", "0"},
+		{128, "mul 18446744073709551616 18446744073709551615", "-18446744073709551616"},
+		// Powers: only the bits of the size count.
+		{8, "pow 2 7", "-128"},
+		{8, "pow 2 8", "0"},
+		{8, "pow 3 5", "-13"},
+		{64, "pow 2 63", "-9223372036854775808"},
+		{64, "pow 2 64", "0"},
+		{64, "pow 3 100", "-2984622845537545263"},
+		{64, "pow 3 100000000", "5478338451055735809"},
+		{64, "pow -3 3", "-27"},
+		{64, "pow 2 -1", "0"},
+		{64, "pow -1 -3", "-1"},
+		{64, "pow 7 0", "1"},
+		// The bits.
+		{8, "not 0", "-1"},
+		{8, "not 127", "-128"},
+		{8, "and -1 15", "15"},
+		{8, "or -128 1", "-127"},
+		{8, "xor -1 85", "-86"},
+		{8, "lsh 1 7", "-128"},
+		{8, "lsh 1 8", "0"},
+		{8, "lsh -1 4", "-16"},
+		{8, "lsh 3 100", "0"},
+		{8, "lsh -128 -1", "-64"},
+		{64, "lsh 1 63", "-9223372036854775808"},
+		{64, "lsh 1 64", "0"},
+		{8, "rsh -128 1", "-64"},
+		{8, "rsh -128 100", "-1"},
+		{8, "rsh 64 -1", "-128"},
+		{8, "ursh -128 1", "64"},
+		{8, "ursh -1 4", "15"},
+		{8, "ursh -1 7", "1"},
+		{8, "ursh -1 8", "0"},
+		{8, "ursh -1 0", "-1"},
+		{8, "ursh 1 -7", "-128"},
+		{64, "ursh -1 1", "9223372036854775807"},
+		{64, "ursh -1 63", "1"},
+		{128, "ursh -1 64", "18446744073709551615"},
+		{8, "rol -127 1", "3"}, // 1000 0001 becomes 0000 0011
+		{8, "rol -127 4", "24"},
+		{8, "rol -127 8", "-127"},
+		{8, "rol -127 9", "3"},
+		{8, "rol -127 -1", "-64"},
+		{8, "rol 1 7", "-128"},
+		{8, "ror -127 1", "-64"}, // 1000 0001 becomes 1100 0000
+		{8, "ror 1 1", "-128"},
+		{8, "ror 1 -1", "2"},
+		{8, "ror 1 0", "1"},
+		{16, "rol 4660 4", "9025"},  // 1234 becomes 2341
+		{16, "ror 4660 4", "16675"}, // 1234 becomes 4123
+		{32, "rol 1 31", "-2147483648"},
+		{64, "rol 1 64", "1"},
+		{64, "ror 1 1", "-9223372036854775808"},
+		{128, "rol 1 127", "-170141183460469231731687303715884105728"},
+		{128, "ror 1 128", "1"},
+	} {
+		c := &Ctx{Digits: 32, Integer: true, Bits: tc.bits}
+		got, err := eval(t, c, tc.expr)
+		if err != nil {
+			t.Errorf("%s in %d bits: %v", tc.expr, tc.bits, err)
+			continue
+		}
+		if text := c.Text(got, 10, false); text != tc.want {
+			t.Errorf("%s in %d bits = %s, want %s", tc.expr, tc.bits, text, tc.want)
+		}
+	}
+	c := &Ctx{Digits: 32, Integer: true, Bits: 8}
+	for expr, want := range map[string]error{
+		"div 1 0":  ErrDivideByZero,
+		"mod 1 0":  ErrUndefined,
+		"pow 0 -1": ErrDivideByZero,
+	} {
+		if _, err := eval(t, c, expr); err != want {
+			t.Errorf("%s: %v, want %v", expr, err, want)
+		}
+	}
+	// Without a size there is nothing to turn around.
+	for _, c := range []*Ctx{{Digits: 32, Integer: true}, {Digits: 32, Bits: 8}} {
+		for _, expr := range []string{"ursh 1 1", "rol 1 1", "ror 1 1"} {
+			if _, err := eval(t, c, expr); err != ErrDomain {
+				t.Errorf("%s without a size: %v", expr, err)
+			}
+		}
+		if _, _, err := c.RcL(Int(1), Int(1), false); err != ErrDomain {
+			t.Errorf("RcL without a size: %v", err)
+		}
+		if got, _ := c.Add(Int(200), Int(100)); c.Text(got, 10, false) != "300" {
+			t.Errorf("200 + 100 without a size = %s", c.Text(got, 10, false))
+		}
+	}
+
+	// Through the carry: nine bits go around.
+	for _, tc := range []struct {
+		left      bool
+		a, n      int64
+		carry     bool
+		want      int64
+		wantCarry bool
+	}{
+		{true, -128, 1, false, 0, true},
+		{true, 0, 1, true, 1, false},
+		{true, 1, 7, false, -128, false},
+		{true, 1, 8, false, 0, true},
+		{true, 1, 9, false, 1, false},
+		{true, -127, 2, true, 7, false}, // 1 1000 0001 becomes 0 0000 0111
+		{true, 5, 0, true, 5, true},
+		{false, 1, 1, false, 0, true},
+		{false, 0, 1, true, -128, false},
+		{false, 1, 9, true, 1, true},
+		{false, 1, -1, false, 2, false},
+		{true, 2, -1, false, 1, false},
+	} {
+		rotate := c.RcR
+		if tc.left {
+			rotate = c.RcL
+		}
+		got, carry, err := rotate(Int(tc.a), Int(tc.n), tc.carry)
+		if err != nil || Cmp(got, Int(tc.want)) != 0 || carry != tc.wantCarry {
+			t.Errorf("through the carry (left %v): %d by %d with %v = %s and %v (%v)", tc.left, tc.a, tc.n, tc.carry, c.Text(got, 10, false), carry, err)
+		}
+	}
+
+	// The other bases show the bits.
+	for _, tc := range []struct {
+		bits  int
+		value string
+		want  [3]string // hex, oct, bin
+	}{
+		{8, "-1", [3]string{"FF", "377", "11111111"}},
+		{8, "-128", [3]string{"80", "200", "10000000"}},
+		{8, "127", [3]string{"7F", "177", "1111111"}},
+		{8, "255", [3]string{"FF", "377", "11111111"}},
+		{16, "-1", [3]string{"FFFF", "177777", "1111111111111111"}},
+		{32, "-2", [3]string{"FFFFFFFE", "37777777776", "11111111111111111111111111111110"}},
+		{64, "-1", [3]string{"FFFFFFFFFFFFFFFF", "1777777777777777777777", strings.Repeat("1", 64)}},
+		{128, "-1", [3]string{strings.Repeat("F", 32), "3" + strings.Repeat("7", 42), strings.Repeat("1", 128)}},
+		{0, "-1", [3]string{"-1", "-1", "-1"}},
+	} {
+		c := &Ctx{Digits: 32, Integer: true, Bits: tc.bits}
+		n := parse(t, tc.value)
+		if got := [3]string{c.Text(n, 16, false), c.Text(n, 8, false), c.Text(n, 2, false)}; got != tc.want {
+			t.Errorf("%s in %d bits = %v, want %v", tc.value, tc.bits, got, tc.want)
+		}
+	}
+	if got := c.Text(Int(255), 10, false); got != "-1" {
+		t.Errorf("255 in 8 bits = %s", got)
+	}
+	if head, more := c.Head(Int(-1), 2, 4); head != "1111" || !more {
+		t.Errorf("the head of -1 in 8 bits = %s, %v", head, more)
+	}
+	if head, more := c.Head(Int(200), 10, 96); head != "-56" || more {
+		t.Errorf("the head of 200 in 8 bits = %s, %v", head, more)
+	}
+	// What can be typed: a number with its sign in base 10, the bits in the
+	// other bases.
+	for _, tc := range []struct {
+		value string
+		base  int
+		want  bool
+	}{
+		{"127", 10, true}, {"128", 10, false}, {"-128", 10, true}, {"-129", 10, false},
+		{"255", 16, true}, {"256", 16, false}, {"255", 2, true}, {"-1", 16, false}, {"0", 8, true},
+	} {
+		if got := c.Fits(parse(t, tc.value), tc.base); got != tc.want {
+			t.Errorf("%s fits in 8 bits in base %d: %v", tc.value, tc.base, got)
+		}
+	}
+	if free := (&Ctx{Integer: true}); !free.Fits(parse(t, "1e100"), 10) {
+		t.Error("without a size every number fits")
 	}
 }
 

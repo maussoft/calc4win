@@ -4,8 +4,8 @@
 // Calculator (CalcEngine in github.com/microsoft/calculator, MIT licensed):
 // = repeats the last operation, % works on the number before it, an operator
 // that is pressed after another replaces it. The numbers are those of
-// package num, so they have no fixed size. No user interface, tested on any
-// platform.
+// package num, so they have no fixed size, unless the programmer mode is
+// given one. No user interface, tested on any platform.
 package calc
 
 import "github.com/mevdschee/calc4win/internal/num"
@@ -58,6 +58,12 @@ const (
 	Xor
 	Lsh
 	Rsh
+	// These work on the bits of a number that has a size.
+	URsh // to the right, with zeros coming in
+	RoL
+	RoR
+	RcL // through the carry
+	RcR
 
 	// Functions of one number.
 	Percent
@@ -112,14 +118,37 @@ const (
 	Deg
 	Rad
 	Grad
+	// The size of a whole number in the programmer mode.
+	BitsAny // no size
+	Bits8
+	Bits16
+	Bits32
+	Bits64
+	Bits128
 )
 
 func isDigit(c Cmd) bool  { return c >= Digit0 && c <= DigitF }
-func isBinary(c Cmd) bool { return c >= Add && c <= Rsh }
+func isBinary(c Cmd) bool { return c >= Add && c <= RcR }
 func isUnary(c Cmd) bool  { return c >= Percent && c <= Degrees }
 func isMemory(c Cmd) bool { return c >= MemClear && c <= MemSub }
 func isRadix(c Cmd) bool  { return c >= Hex && c <= Bin }
 func isAngle(c Cmd) bool  { return c >= Deg && c <= Grad }
+func isBits(c Cmd) bool   { return c >= BitsAny && c <= Bits128 }
+
+// needsBits tells the operators that only a number with a size has.
+func needsBits(c Cmd) bool { return c >= URsh && c <= RcR }
+
+// BitsCmd returns the key for a size in bits; 0 is no size.
+func BitsCmd(bits int) Cmd {
+	for c := Bits8; c <= Bits128; c++ {
+		if bitsOf[c] == bits {
+			return c
+		}
+	}
+	return BitsAny
+}
+
+var bitsOf = map[Cmd]int{BitsAny: 0, Bits8: 8, Bits16: 16, Bits32: 32, Bits64: 64, Bits128: 128}
 
 // isSetting tells the keys that are not a step of the calculation.
 func isSetting(c Cmd) bool {
@@ -127,7 +156,7 @@ func isSetting(c Cmd) bool {
 	case FE, MemClear, MemStore, MemAdd, MemSub, Back, Exp:
 		return true
 	}
-	return isRadix(c) || isAngle(c)
+	return isRadix(c) || isAngle(c) || isBits(c)
 }
 
 // precedence orders the operators: a higher one is worked out first.
@@ -137,7 +166,7 @@ func precedence(c Cmd) int {
 		return 1
 	case Add, Sub:
 		return 2
-	case Lsh, Rsh, Mod, Div, Mul:
+	case Lsh, Rsh, URsh, RoL, RoR, RcL, RcR, Mod, Div, Mul:
 		return 3
 	case Pow, Root, LogBase:
 		return 4
@@ -149,6 +178,7 @@ func precedence(c Cmd) int {
 var binaryNames = map[Cmd]string{
 	Add: "+", Sub: "-", Mul: "×", Div: "÷", Mod: "Mod", Pow: "^", Root: "yroot",
 	LogBase: "log base", And: "AND", Or: "OR", Xor: "XOR", Lsh: "Lsh", Rsh: "Rsh",
+	URsh: ">>>", RoL: "RoL", RoR: "RoR", RcL: "RcL", RcR: "RcR",
 }
 
 // unaryNames is how a function is written in the expression: its name,
