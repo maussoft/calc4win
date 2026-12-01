@@ -15,7 +15,7 @@ of two whole numbers of any size, and is shown with all its digits: 100! has
 When a number has to wrap around as it does in a processor, the programmer
 mode can give its numbers 8, 16, 32, 64 or 128 bits.
 
-![calc4win](screenshot.png)
+![calc4win](screenshot1.png)
 
 ## Features
 
@@ -52,7 +52,7 @@ menus, a number typed after a closing bracket multiplies (as one before an
 opening bracket does), the expression stays when you change the base, and
 there are no converters, no date calculation, no graphs and no currency rates.
 
-![calc4win in dark mode](screenshot-dark.png)
+![calc4win in dark mode](screenshot-dark1.png)
 
 ## Numbers
 
