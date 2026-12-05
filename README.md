@@ -15,12 +15,16 @@ of two whole numbers of any size, and is shown with all its digits: 100! has
 When a number has to wrap around as it does in a processor, the programmer
 mode can give its numbers 8, 16, 32, 64 or 128 bits.
 
+If you would rather type 2×(3+4) and press Enter, as in the calculator of
+GNOME, turn on [formula input](#formula-input) with Ctrl+F.
+
 ![calc4win](screenshot1.png)
 
 ## Features
 
 - Standard mode: the four operations, %, 1/x, x², √x and ±, worked out as you
-  type them (1 + 2 × 3 is 9), with = repeating the last operation.
+  type them (1 + 2 × 3 is 9), with = repeating the last operation. With
+  formula input × goes before + here too, and there are brackets.
 - Scientific mode: the order of operations (1 + 2 × 3 is 7) and brackets,
   powers and roots, logarithms, sin, cos and tan with their inverse and
   hyperbolic forms, in degrees, radians or gradians, n!, π and e, mod, |x|,
@@ -29,16 +33,17 @@ mode can give its numbers 8, 16, 32, 64 or 128 bits.
   all four at once, with AND, OR, XOR, NOT, Lsh, Rsh, mod and powers. The
   numbers have no size, or one of 8, 16, 32, 64 or 128 bits. With a size
   there are also >>>, RoL, RoR, RcL and RcR, see below.
-- Two ways of typing, see "Direct and formula input" below: every key is
-  worked out at once, as in Calculator, or you type a formula that = works
-  out, as in the calculator of GNOME.
+- Two ways of typing, in all modes: direct input, where every key does its
+  work at once as in Calculator, and [formula input](#formula-input), where
+  you type and edit a whole formula and = works it out.
 - The expression above the number, and a history (Ctrl+H) of what was
-  calculated; a click on a line brings its outcome back.
+  calculated; a click on a line brings its outcome back or, with formula
+  input, the formula.
 - A memory: MS, MR, M+, M− and MC. It is shared by the three modes.
 - Copy and Paste. Copy gives all digits, without the grouping. Pasted text is
   typed in: numbers with or without grouping, a sign and an exponent, and the
   operators + - * / ^ % ( ) =. A prefix like 0x is fine in the programmer
-  mode.
+  mode. With formula input a pasted formula can have functions too.
 - Digit grouping and the decimal point of your region; View, Digit Grouping
   turns the grouping off.
 - Always on Top, in the View menu.
@@ -57,43 +62,85 @@ there are no converters, no date calculation, no graphs and no currency rates.
 
 ![calc4win in dark mode](screenshot-dark1.png)
 
-## Direct and formula input
+## Formula input
 
-View, Formula Input (Ctrl+F) changes between the two, in every mode. The
-choice is remembered; direct input is what you start with.
+View, Formula Input (Ctrl+F) changes between direct and formula input. The
+choice is remembered, and the number in the display goes along. Direct input
+is what you start with: it works as Calculator does, with one number at a
+time in the display and a function after its number.
 
-With direct input the calculator works as the one of Windows does. A function
-comes after its number, and the display has one number at a time.
+With formula input the display is a line of text with a cursor, and works as
+the one of gnome-calculator. You type a formula as it is written, and = or
+Enter puts the outcome in its place:
 
-With formula input the display is a line of text with a cursor, that works as
-in gnome-calculator:
+| You type | The display  |                                                 |
+| -------- | ------------ | ----------------------------------------------- |
+| 1+2*3    | 1+2×3        |                                                 |
+| Enter    | 7            | The formula is above it, and in the history     |
+| +4       | 7+4          | An operator goes on with the outcome            |
+| Enter    | 11           |                                                 |
+| Enter    | 7+4          | Enter again brings the formula back, to edit it |
+| Enter    | 11           |                                                 |
+| 1/0      | 1÷0          | A digit starts a new formula                    |
+| Enter    | 1÷0          | "Cannot divide by zero", and the 0 is selected  |
+| 4        | 1÷4          | What you type replaces the selection            |
 
-- You type the formula as it is written, 2×(3+4) or sin 30, and = or Enter
-  puts the outcome in its place. An operator goes on with the outcome, a digit
-  starts a new formula, and = again brings the formula back.
-- The cursor goes anywhere with the arrow keys, Home, End and the mouse, with
-  Shift to select. Ctrl+Z undoes every step, also = and C; Ctrl+Shift+Z does
-  it again.
-- When something is wrong the formula stays, with the part that is wrong
-  selected, so that you can type over it.
+### Editing
+
+- The arrow keys, Home, End and the mouse move the cursor, with Shift they
+  select. The keys of the keypad type at the cursor as well.
+- Ctrl+Z undoes every step, also = and C. Ctrl+Shift+Z does it again.
 - An outcome stands for the number and not for the digits you see: 1÷3 = and
   then ×3 = is 1. It becomes plain digits when you change them.
+- ± changes the sign of the number at the cursor. CE removes the number, the
+  name or the operator before it.
 - In the history a click on a formula brings the formula back, and a click on
   its outcome puts that at the cursor. When that outcome is in the display
   already, the formula comes back.
-- × goes before + in the standard mode too, where the keypad has brackets in
-  the place of CE and 1/x. 2^3^2 is 2^9, -2^2 is −4, 100+10% is 110, and 2π
-  and 2(3+4) multiply. Brackets at the end can be left out.
+- MS, M+ and M− work out the formula and use its outcome, and leave the
+  formula as it is. MR puts the number at the cursor.
+- The standard mode has the keys ( and ) in the place of CE and 1/x.
+
+### What a formula means
+
+- Powers go first, then × and ÷, then + and −. 2^3^2 is 2^9 and −2^2 is −4.
+- Two values next to each other multiply: 2π, 2(3+4), 3√2. This has the order
+  of ×, so 1÷2(3) is 1.5.
+- Brackets that are still open at the end are closed there.
 - A function without brackets takes the next value only: sin 30×2 is
   (sin 30)×2, and sin 30² is (sin 30)².
-- Letters are names instead of shortcuts: sqrt, cbrt, sin, asin, sinh, asinh
-  (and those of cos and tan), ln, log, abs, floor, ceil, round, int, frac,
-  sgn, dms, deg, mod, yroot, logbase, pi, tau, e, rand, and ans for the last
-  outcome. The programmer mode has and, or, xor, not, lsh, rsh, rol, ror, rcl,
-  rcr, mod, abs, sgn and ans.
-- The programmer mode shows the number at the cursor in the four bases. The
-  bit operators have the same order as with direct input, which is not that
-  of gnome-calculator: 1 + 2 AND 3 is (1 + 2) AND 3. Mod has the order of ×.
+- % is a percentage in the standard and the scientific mode: 100+10% is 110,
+  200×10% is 20. The remainder of a division is mod there: 7 mod 3 is 1. In
+  the programmer mode % is the remainder, as in C.
+- The bit operators have the order that they have with direct input: 1+2 AND 3
+  is (1+2) AND 3. This is not the order of gnome-calculator, which does the
+  AND first. Mod has the order of ×.
+- With a size in bits, a number that does not fit is an error when the formula
+  is worked out.
+
+### Names
+
+Letters are not shortcuts with formula input: they spell names, in capitals or
+not.
+
+| In the standard and the scientific mode        |                                 |
+| ---------------------------------------------- | ------------------------------- |
+| sqrt, cbrt                                     | Square root, cube root          |
+| sin, cos, tan                                  | In the unit of angles that is set |
+| asin, acos, atan                               | Their inverses, or sin⁻¹        |
+| sinh, cosh, tanh, asinh, acosh, atanh          | The hyperbolic ones             |
+| ln, log                                        | Logarithms with base e and 10   |
+| logbase, yroot                                 | 1024 logbase 2 is 10, 8 yroot 3 is 2 |
+| abs, sgn, floor, ceil, round, int, frac        | Also \|x\| for abs              |
+| dms, deg                                       | Degrees to minutes and seconds, and back |
+| mod                                            | The remainder of a division     |
+| pi, tau, e, rand                               | Also π and τ                    |
+| ans                                            | The last outcome                |
+
+The programmer mode has and, or, xor, not, lsh, rsh, mod, abs, sgn and ans
+and, for numbers with a size, rol, ror, rcl and rcr. &, |, ~, << and >> can be
+pasted; typing < or > gives Lsh or Rsh. The four bases show the number that the
+cursor is at.
 
 ## Numbers
 
@@ -125,8 +172,8 @@ in gnome-calculator:
   16, 32, 64 or 128 bits. A number is then what a processor has: two's
   complement, where the left bit is the sign and what does not fit is
   dropped. In 8 bits 127 + 1 is −128 and 2^8 is 0. Decimal shows a number
-  with its sign, the other bases show its bits: −1 is FF. A digit that makes
-  a typed number too large is refused; a pasted number that does not fit is
+  with its sign, the other bases show its bits: −1 is FF. With direct input a
+  digit that makes a typed number too large is refused; a pasted number that does not fit is
   cut to size, as one from the memory is. ± on a number in hex, octal or
   binary gives the bits of the negative one: 5 becomes FB. With less bits a
   number loses the ones on the left, with more it keeps its sign.
