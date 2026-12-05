@@ -10,7 +10,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/mevdschee/calc4win/internal/calc"
+	"github.com/maussoft/calc4win/internal/calc"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
 	"github.com/rodrigocfd/windigo/win"

@@ -3,7 +3,7 @@ package calc
 import (
 	"strings"
 
-	"github.com/mevdschee/calc4win/internal/num"
+	"github.com/maussoft/calc4win/internal/num"
 )
 
 // maxExpDigits is the number of digits of an exponent that is typed.

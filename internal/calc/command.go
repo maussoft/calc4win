@@ -8,7 +8,7 @@
 // given one. No user interface, tested on any platform.
 package calc
 
-import "github.com/mevdschee/calc4win/internal/num"
+import "github.com/maussoft/calc4win/internal/num"
 
 // Cmd is a key of the calculator.
 type Cmd int

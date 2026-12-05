@@ -266,7 +266,7 @@ With formula input:
 ## Install
 
 Download `calc4win-<version>-amd64.msi` from the
-[releases](https://github.com/mevdschee/calc4win/releases) and run it. It
+[releases](https://github.com/maussoft/calc4win/releases) and run it. It
 installs `calc4win.exe` in `%LOCALAPPDATA%\Programs\calc4win` and adds a
 "calc4win" shortcut to the Start menu. It installs for the current user only,
 so it does not need admin rights. Newer versions replace older ones. The

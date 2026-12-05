@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mevdschee/calc4win/internal/calc"
+	"github.com/maussoft/calc4win/internal/calc"
 )
 
 func TestGroupNumber(t *testing.T) {

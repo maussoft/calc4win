@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mevdschee/calc4win/internal/num"
+	"github.com/maussoft/calc4win/internal/num"
 )
 
 // keys are the names of the keys in the tests. A word that is not one of

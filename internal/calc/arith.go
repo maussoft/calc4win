@@ -1,6 +1,6 @@
 package calc
 
-import "github.com/mevdschee/calc4win/internal/num"
+import "github.com/maussoft/calc4win/internal/num"
 
 // arith works out the operators and the functions. Direct and formula input
 // share it.

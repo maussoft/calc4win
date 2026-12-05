@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/mevdschee/calc4win/internal/calc"
-	"github.com/mevdschee/calc4win/internal/num"
+	"github.com/maussoft/calc4win/internal/calc"
+	"github.com/maussoft/calc4win/internal/num"
 )
 
 // groupSize is the number of digits between two separators in a base.

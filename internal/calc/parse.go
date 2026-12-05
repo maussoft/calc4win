@@ -16,7 +16,7 @@ package calc
 import (
 	"strings"
 
-	"github.com/mevdschee/calc4win/internal/num"
+	"github.com/maussoft/calc4win/internal/num"
 )
 
 // formulaError is what is wrong with a formula, and where.

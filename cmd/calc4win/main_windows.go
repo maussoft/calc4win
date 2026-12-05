@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"runtime/debug"
 
-	"github.com/mevdschee/calc4win/internal/ui"
+	"github.com/maussoft/calc4win/internal/ui"
 	wui "github.com/rodrigocfd/windigo/ui"
 )
 

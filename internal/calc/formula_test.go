@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mevdschee/calc4win/internal/num"
+	"github.com/maussoft/calc4win/internal/num"
 )
 
 // typeKeys types words: a word between < and > is a key of the tests of the

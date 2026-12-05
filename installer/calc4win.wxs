@@ -16,7 +16,7 @@
 
     <Icon Id="calc4win.ico" SourceFile="$(var.IconPath)"/>
     <Property Id="ARPPRODUCTICON" Value="calc4win.ico"/>
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/mevdschee/calc4win"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/maussoft/calc4win"/>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">

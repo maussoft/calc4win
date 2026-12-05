@@ -1,4 +1,4 @@
-module github.com/mevdschee/calc4win
+module github.com/maussoft/calc4win
 
 go 1.27.3
 

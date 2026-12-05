@@ -1,7 +1,7 @@
 package calc
 
 import (
-	"github.com/mevdschee/calc4win/internal/num"
+	"github.com/maussoft/calc4win/internal/num"
 )
 
 // maxDepth is how deep brackets and waiting operators can nest.
