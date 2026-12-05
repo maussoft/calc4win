@@ -12,7 +12,7 @@ func TestSaveAndLoad(t *testing.T) {
 		t.Fatalf("without a file: %+v", got)
 	}
 	s := Default()
-	s.Mode, s.Digits[1], s.Grouping, s.Radix, s.Bits, s.Width[2], s.Placed = 2, 256, false, 16, 64, 480, true
+	s.Mode, s.Digits[1], s.Grouping, s.Radix, s.Bits, s.Width[2], s.Placed, s.Formula = 2, 256, false, 16, 64, 480, true, true
 	if err := s.Save(dir); err != nil {
 		t.Fatal(err)
 	}

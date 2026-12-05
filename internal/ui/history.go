@@ -3,10 +3,12 @@
 package ui
 
 // The history: the calculations that were done, the last one on top, next
-// to the calculator. A click on one puts its outcome in the display. It is
-// kept while the window is open and nowhere else.
+// to the calculator. A click on one puts its outcome in the display or, on
+// the formula with formula input, the formula. It is kept while the window
+// is open and nowhere else.
 
 import (
+	"github.com/mevdschee/calc4win/internal/calc"
 	"github.com/mevdschee/calc4win/internal/num"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
@@ -22,6 +24,8 @@ type histItem struct {
 	result string // as shown in the list: the start of a long one
 	note   string // what there is to tell about it: the number of digits
 	value  num.Num
+	line   *calc.Line // the formula, with formula input
+	mode   calc.Mode  // that the formula is of
 }
 
 // History is the list next to the calculator.
@@ -150,7 +154,8 @@ func (h *History) events() {
 	on.WmLButtonDown(func(_ ui.WmMouse) { h.app.focus() })
 	on.WmLButtonUp(func(p ui.WmMouse) {
 		if i := h.hit(p.Pos()); i >= 0 {
-			h.app.recall(h.items[i].value)
+			y := p.Pos().Y + h.scroll - dpi(4) - int32(i)*h.itemHeight()
+			h.app.recall(h.items[i], y < dpi(26))
 		}
 	})
 	on.WmSetFocus(func(_ ui.WmSetFocus) { h.app.focus() })

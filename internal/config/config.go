@@ -23,6 +23,9 @@ var defaultDigits = [2]int{16, 32}
 // Settings is everything that is remembered between runs.
 type Settings struct {
 	Mode int `json:"mode"` // 0 standard, 1 scientific, 2 programmer
+	// Formula is for typing a formula that = works out. Without it every key
+	// is worked out at once, as in the Windows Calculator.
+	Formula bool `json:"formulaInput"`
 	// Digits is the number of digits of a number that does not end, in the
 	// standard and in the scientific mode. The programmer mode has whole
 	// numbers only, which are never rounded.

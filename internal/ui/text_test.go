@@ -218,3 +218,64 @@ func TestPaste(t *testing.T) {
 		t.Errorf("a long number: %d digits", len(got))
 	}
 }
+
+func TestFormulaText(t *testing.T) {
+	for _, tc := range []struct {
+		mode     calc.Mode
+		radix    calc.Cmd
+		in, want string
+	}{
+		{calc.Scientific, calc.Dec, "1234567.12345+12", "1.234.567,12345+12"},
+		{calc.Scientific, calc.Dec, "2×1000sin 3000", "2×1.000sin 3.000"},
+		{calc.Scientific, calc.Dec, "", ""},
+		{calc.Programmer, calc.Hex, "DEADBEEF AND 12345", "DEAD BEEF AND 1 2345"},
+	} {
+		f := calc.NewFormula(tc.mode, nil, 32)
+		f.Process(tc.radix)
+		f.Insert(tc.in)
+		shown, pos := formulaText(f, true, ",", ".")
+		if string(shown) != tc.want {
+			t.Errorf("%q is shown as %q, want %q", tc.in, string(shown), tc.want)
+		}
+		if len(pos) != len(f.Runes())+1 || pos[len(pos)-1] != len(shown) {
+			t.Fatalf("%q: positions %v", tc.in, pos)
+		}
+		for i, r := range f.Runes() {
+			if got := shown[pos[i]]; got != r && r != '.' {
+				t.Errorf("%q: character %d is %q, want %q", tc.in, i, got, r)
+			}
+		}
+	}
+	f := calc.NewFormula(calc.Standard, nil, 32)
+	f.Insert("0−1234567")
+	f.Process(calc.Equals)
+	if shown, _ := formulaText(f, true, ".", ","); string(shown) != "−1,234,567" {
+		t.Errorf("a negative outcome: %q", string(shown))
+	}
+}
+
+func TestPasteFormula(t *testing.T) {
+	for _, tc := range []struct {
+		mode     calc.Mode
+		radix    int
+		dec, sep rune
+		text     string
+		want     string
+		solve    bool
+	}{
+		{calc.Standard, 10, '.', ',', " 1,234,567.89\r\n", "1234567.89", false},
+		{calc.Standard, 10, ',', '.', "1.234,5 * 2 =", "1234.5 × 2", true},
+		{calc.Standard, 10, '.', ',', "-12.5", "−12.5", false},
+		{calc.Scientific, 10, '.', ',', "sin(30)/2**3", "sin(30)÷2^3", false},
+		{calc.Scientific, 10, '.', ',', "1.5e-3", "1.5×10⁻³", false},
+		{calc.Scientific, 10, '.', ',', "6/1.5e3", "6÷(1.5×10³)", false},
+		{calc.Scientific, 10, '.', ',', "€ 19.99", "19.99", false},
+		{calc.Programmer, 16, '.', ',', "0xFF and 0x0f", "FF and 0F", false},
+		{calc.Programmer, 16, '.', ',', "1 << 4", "1 << 4", false},
+	} {
+		got, solve := pasteFormula(tc.text, tc.mode, tc.radix, tc.dec, tc.sep, true)
+		if got != tc.want || solve != tc.solve {
+			t.Errorf("paste %q: %q, %v, want %q", tc.text, got, solve, tc.want)
+		}
+	}
+}

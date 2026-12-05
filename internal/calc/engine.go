@@ -33,9 +33,9 @@ type Engine struct {
 	// OnResult is called with every finished calculation, for the history.
 	OnResult func(expression, result string, value num.Num)
 
+	arith
 	precedence bool // × goes before +
 	integer    bool // whole numbers only
-	ctx        num.Ctx
 	mem        *Memory
 
 	record       bool  // a number is being typed
@@ -44,8 +44,6 @@ type Engine struct {
 	err          string
 	fe           bool
 	radix        int
-	angle        num.Angle
-	carry        bool // the bit that RcL and RcR turn through
 	pasting      bool // the keys come from text, see Paste
 
 	currentVal num.Num // the number in the display
@@ -82,7 +80,7 @@ func New(mode Mode, mem *Memory, digits int) *Engine {
 	e := &Engine{
 		precedence: mode != Standard,
 		integer:    mode == Programmer,
-		ctx:        num.Ctx{Digits: digits, Integer: mode == Programmer},
+		arith:      arith{ctx: num.Ctx{Digits: digits, Integer: mode == Programmer}},
 		mem:        mem,
 		noPrevEqu:  true,
 		radix:      10,
@@ -787,49 +785,7 @@ func (e *Engine) paren(c Cmd) {
 
 // doOperation returns last <op> cur.
 func (e *Engine) doOperation(op Cmd, cur, last num.Num) num.Num {
-	c := &e.ctx
-	var z num.Num
-	var err error
-	switch op {
-	case Add:
-		z, err = c.Add(last, cur)
-	case Sub:
-		z, err = c.Sub(last, cur)
-	case Mul:
-		z, err = c.Mul(last, cur)
-	case Div:
-		z, err = c.Div(last, cur)
-	case Mod:
-		z, err = c.Mod(last, cur)
-	case Pow:
-		z, err = c.Pow(last, cur)
-	case Root:
-		z, err = c.Root(last, cur)
-	case LogBase:
-		z, err = c.LogBase(last, cur)
-	case And:
-		z, err = c.And(last, cur)
-	case Or:
-		z, err = c.Or(last, cur)
-	case Xor:
-		z, err = c.Xor(last, cur)
-	case Lsh:
-		z, err = c.Lsh(last, cur)
-	case Rsh:
-		z, err = c.Rsh(last, cur)
-	case URsh:
-		z, err = c.URsh(last, cur)
-	case RoL:
-		z, err = c.RoL(last, cur)
-	case RoR:
-		z, err = c.RoR(last, cur)
-	case RcL:
-		z, e.carry, err = c.RcL(last, cur, e.carry)
-	case RcR:
-		z, e.carry, err = c.RcR(last, cur, e.carry)
-	default:
-		return cur
-	}
+	z, err := e.operate(op, last, cur)
 	if err != nil {
 		e.setError(err)
 		return cur
@@ -839,96 +795,17 @@ func (e *Engine) doOperation(op Cmd, cur, last num.Num) num.Num {
 
 // function returns the outcome of a key with one number.
 func (e *Engine) function(c Cmd, x num.Num) (num.Num, error) {
-	ctx := &e.ctx
-	switch c {
-	case Percent:
-		// With × and ÷ it is a hundredth; with + and - a part of the
-		// number before it: 200 + 10 % is 200 + 20.
-		if e.opCode == Mul || e.opCode == Div {
-			return ctx.Div(x, num.Int(100))
-		}
-		part, err := ctx.Div(e.lastVal, num.Int(100))
-		if err != nil {
-			return x, err
-		}
-		return ctx.Mul(x, part)
-	case Recip:
-		return ctx.Div(num.Int(1), x)
-	case Sqr:
-		return ctx.Mul(x, x)
-	case Sqrt:
-		return ctx.Sqrt(x)
-	case Cube:
-		return ctx.Pow(x, num.Int(3))
-	case CubeRoot:
-		return ctx.Root(x, num.Int(3))
-	case Fact:
-		return ctx.Fact(x)
-	case Abs:
-		return num.Abs(x), nil
-	case Floor:
-		return num.Floor(x), nil
-	case Ceil:
-		return num.Ceil(x), nil
-	case Not:
-		return ctx.Not(x)
-	case Ln:
-		return ctx.Ln(x)
-	case Log:
-		return ctx.Log10(x)
-	case Pow10:
-		return ctx.Pow(num.Int(10), x)
-	case Pow2:
-		return ctx.Pow(num.Int(2), x)
-	case PowE:
-		return ctx.Exp(x)
-	case Sin:
-		return ctx.Sin(x, e.angle)
-	case Cos:
-		return ctx.Cos(x, e.angle)
-	case Tan:
-		return ctx.Tan(x, e.angle)
-	case Asin:
-		return ctx.Asin(x, e.angle)
-	case Acos:
-		return ctx.Acos(x, e.angle)
-	case Atan:
-		return ctx.Atan(x, e.angle)
-	case Sinh:
-		return ctx.Sinh(x)
-	case Cosh:
-		return ctx.Cosh(x)
-	case Tanh:
-		return ctx.Tanh(x)
-	case Asinh:
-		return ctx.Asinh(x)
-	case Acosh:
-		return ctx.Acosh(x)
-	case Atanh:
-		return ctx.Atanh(x)
-	case DMS:
-		return e.sexagesimal(x, 60, 100)
-	case Degrees:
-		return e.sexagesimal(x, 100, 60)
+	if c != Percent {
+		return e.apply(c, x)
 	}
-	return x, nil
-}
-
-// sexagesimal changes between degrees with a fraction (from 60, to 100)
-// and degrees.minutes-seconds, 12.3045 for 12° 30' 45" (from 100, to 60).
-func (e *Engine) sexagesimal(x num.Num, from, to int64) (z num.Num, err error) {
-	ctx := &e.ctx
-	step := func(a num.Num, op func(a, b num.Num) (num.Num, error), b num.Num) num.Num {
-		if err != nil {
-			return a
-		}
-		a, err = op(a, b)
-		return a
+	// With × and ÷ it is a hundredth; with + and - a part of the number
+	// before it: 200 + 10 % is 200 + 20.
+	if e.opCode == Mul || e.opCode == Div {
+		return e.ctx.Div(x, num.Int(100))
 	}
-	f, t := num.Int(from), num.Int(to)
-	deg := num.Trunc(x)
-	rest := step(step(x, ctx.Sub, deg), ctx.Mul, f)
-	min := num.Trunc(rest)
-	sec := step(step(step(rest, ctx.Sub, min), ctx.Mul, f), ctx.Div, t)
-	return step(deg, ctx.Add, step(step(min, ctx.Add, sec), ctx.Div, t)), err
+	part, err := e.ctx.Div(e.lastVal, num.Int(100))
+	if err != nil {
+		return x, err
+	}
+	return e.ctx.Mul(x, part)
 }

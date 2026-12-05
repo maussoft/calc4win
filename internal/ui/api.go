@@ -134,6 +134,7 @@ const (
 	dtEndEllipsis = 0x8000
 
 	idcArrow = 32512
+	idcIBeam = 32513
 	idcWait  = 32514
 	idcHand  = 32649
 )

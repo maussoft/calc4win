@@ -29,6 +29,9 @@ mode can give its numbers 8, 16, 32, 64 or 128 bits.
   all four at once, with AND, OR, XOR, NOT, Lsh, Rsh, mod and powers. The
   numbers have no size, or one of 8, 16, 32, 64 or 128 bits. With a size
   there are also >>>, RoL, RoR, RcL and RcR, see below.
+- Two ways of typing, see "Direct and formula input" below: every key is
+  worked out at once, as in Calculator, or you type a formula that = works
+  out, as in the calculator of GNOME.
 - The expression above the number, and a history (Ctrl+H) of what was
   calculated; a click on a line brings its outcome back.
 - A memory: MS, MR, M+, M− and MC. It is shared by the three modes.
@@ -53,6 +56,43 @@ opening bracket does), the expression stays when you change the base, and
 there are no converters, no date calculation, no graphs and no currency rates.
 
 ![calc4win in dark mode](screenshot-dark1.png)
+
+## Direct and formula input
+
+View, Formula Input (Ctrl+F) changes between the two, in every mode. The
+choice is remembered; direct input is what you start with.
+
+With direct input the calculator works as the one of Windows does. A function
+comes after its number, and the display has one number at a time.
+
+With formula input the display is a line of text with a cursor, that works as
+in gnome-calculator:
+
+- You type the formula as it is written, 2×(3+4) or sin 30, and = or Enter
+  puts the outcome in its place. An operator goes on with the outcome, a digit
+  starts a new formula, and = again brings the formula back.
+- The cursor goes anywhere with the arrow keys, Home, End and the mouse, with
+  Shift to select. Ctrl+Z undoes every step, also = and C; Ctrl+Shift+Z does
+  it again.
+- When something is wrong the formula stays, with the part that is wrong
+  selected, so that you can type over it.
+- An outcome stands for the number and not for the digits you see: 1÷3 = and
+  then ×3 = is 1. It becomes plain digits when you change them.
+- In the history a click on a formula brings the formula back, and a click on
+  its outcome puts that at the cursor.
+- × goes before + in the standard mode too, where the keypad has brackets in
+  the place of CE and 1/x. 2^3^2 is 2^9, -2^2 is −4, 100+10% is 110, and 2π
+  and 2(3+4) multiply. Brackets at the end can be left out.
+- A function without brackets takes the next value only: sin 30×2 is
+  (sin 30)×2, and sin 30² is (sin 30)².
+- Letters are names instead of shortcuts: sqrt, cbrt, sin, asin, sinh, asinh
+  (and those of cos and tan), ln, log, abs, floor, ceil, round, int, frac,
+  sgn, dms, deg, mod, yroot, logbase, pi, tau, e, rand, and ans for the last
+  outcome. The programmer mode has and, or, xor, not, lsh, rsh, rol, ror, rcl,
+  rcr, mod, abs, sgn and ans.
+- The programmer mode shows the number at the cursor in the four bases. The
+  bit operators have the same order as with direct input, which is not that
+  of gnome-calculator: 1 + 2 AND 3 is (1 + 2) AND 3. Mod has the order of ×.
 
 ## Numbers
 
@@ -115,7 +155,8 @@ Limits to know about:
 
 ## Keyboard
 
-The keys are those of the Calculator.
+The keys are those of the Calculator. With formula input the letters are the
+names of functions, and some keys differ, see the last table.
 
 | Key                                   | Action                                   |
 | ------------------------------------- | ---------------------------------------- |
@@ -160,6 +201,20 @@ In the programmer mode:
 | J, K, Shift+J, Shift+K                | RoL, RoR, RcL, RcR                       |
 | %, Y, ( )                             | mod, x to the power y, brackets          |
 
+With formula input:
+
+| Key                                   | Action                                   |
+| ------------------------------------- | ---------------------------------------- |
+| Left, Right, Home, End                | Move the cursor, with Shift select       |
+| Up, Down                              | To the start, the end; scroll a long formula |
+| Backspace, Del                        | Remove the character before, after the cursor |
+| Ctrl+A, Ctrl+X                        | Select all, cut                          |
+| Ctrl+Z, Ctrl+Shift+Z                  | Undo, redo                               |
+| ^ or **                               | Power, in every mode                     |
+| Ctrl+0-9                              | A raised digit: 5²                       |
+| Ctrl+I, Ctrl+E                        | ⁻¹, ×10 to the power                     |
+| @                                     | √                                        |
+
 ## Install
 
 Download `calc4win-<version>-amd64.msi` from the
@@ -199,7 +254,7 @@ It runs on 64-bit Windows 10 and 11.
 
 ## Data
 
-Settings (mode, precision per mode, digit grouping, history, always on top,
+Settings (mode, direct or formula input, precision per mode, digit grouping, history, always on top,
 angle unit, base, the bits of the programmer mode and the window position and
 size per mode) are in
 `%APPDATA%\calc4win\settings.json`.
@@ -258,12 +313,14 @@ token from the SimplySign mobile app. SimplySign Desktop is not needed.
 - `internal/num`: the numbers. Exact fractions and approximations on
   `math/big`, the functions, whole numbers of a size in bits, and numbers as
   text in base 2, 8, 10 and 16. No user interface, tested on any platform.
-- `internal/calc`: the calculator. It takes one key at a time and keeps the
-  number and the expression that the display shows. No user interface, tested
-  on any platform.
+- `internal/calc`: the calculator. `engine.go` is direct input: it takes one
+  key at a time and keeps the number and the expression that the display
+  shows. `formula.go` is the line of formula input and `parse.go` works it
+  out. No user interface, tested on any platform.
 - `internal/ui`: the window. `display.go` is the number and the expression,
   `keypad.go` the keys, `history.go` the history, `app.go` the menus, the
-  keyboard and the commands, `theme.go` light and dark, `text.go` the grouping
+  keyboard and the commands, `formula.go` the keys, the mouse and the
+  clipboard with formula input, `theme.go` light and dark, `text.go` the grouping
   of digits and what is pasted.
 - `internal/config`, `internal/update`: settings and the update check.
 
@@ -273,6 +330,7 @@ How the calculator reacts to its keys follows the calculation engine of the
 [Windows Calculator](https://github.com/microsoft/calculator), Copyright (c)
 Microsoft Corporation, which is open source under the MIT License: an
 operator that replaces the one before it, = that repeats, % that works on the
-number before it, the expression that is built while you type. The arithmetic
-is not from there: it is `math/big` of Go with the functions in
+number before it, the expression that is built while you type. Formula input
+was made to behave like [gnome-calculator](https://gitlab.gnome.org/GNOME/gnome-calculator),
+by using it; it has no code from there. The arithmetic is not from there: it is `math/big` of Go with the functions in
 `internal/num`.

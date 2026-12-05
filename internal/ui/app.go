@@ -32,6 +32,9 @@ const (
 	cmdHistory
 	cmdGrouping
 	cmdOnTop
+	cmdFormula
+	cmdUndo
+	cmdRedo
 	cmdCopy
 	cmdPaste
 	cmdClearHistory
@@ -49,6 +52,25 @@ const (
 // cmdPrecision and the ones after it are one for each of config.Precisions.
 const cmdPrecision = cmdBits + 16
 
+// calculator is what direct and formula input have in common.
+type calculator interface {
+	Process(c calc.Cmd)
+	Recall(v num.Num)
+	Value() num.Num
+	Text() string
+	Err() string
+	Expression() string
+	Head(radix, digits int) (string, bool)
+	Radix() int
+	Bits() int
+	Carry() bool
+	Angle() num.Angle
+	FE() bool
+	Parens() int
+	Digits() int
+	SetDigits(digits int)
+}
+
 // App is the main window with its calculator.
 type App struct {
 	wnd     *ui.Main
@@ -60,10 +82,12 @@ type App struct {
 	cfgDir  string
 	version string
 
-	eng    *calc.Engine
-	mem    calc.Memory
-	second bool // the other functions of the keys
-	hyp    bool // hyperbolic functions
+	eng     calculator
+	direct  *calc.Engine  // eng with direct input, or nil
+	formula *calc.Formula // eng with formula input, or nil
+	mem     calc.Memory
+	second  bool // the other functions of the keys
+	hyp     bool // hyperbolic functions
 	// altUsed is set when Alt was part of a shortcut: letting go of it
 	// must not open the menu bar then.
 	altUsed bool
@@ -115,8 +139,16 @@ func (a *App) mode() calc.Mode { return calc.Mode(a.cfg.Mode) }
 
 // newEngine starts the calculator of the mode in the settings.
 func (a *App) newEngine() {
-	a.eng = calc.New(a.mode(), &a.mem, a.cfg.ModeDigits())
-	a.eng.OnResult = a.addHistory
+	a.direct, a.formula = nil, nil
+	if a.cfg.Formula {
+		a.formula = calc.NewFormula(a.mode(), &a.mem, a.cfg.ModeDigits())
+		a.formula.OnResult = a.addFormula
+		a.eng = a.formula
+	} else {
+		a.direct = calc.New(a.mode(), &a.mem, a.cfg.ModeDigits())
+		a.direct.OnResult = a.addHistory
+		a.eng = a.direct
+	}
 	switch a.mode() {
 	case calc.Scientific:
 		a.eng.Process([]calc.Cmd{calc.Deg, calc.Rad, calc.Grad}[a.cfg.Angle])
@@ -162,6 +194,8 @@ func buildMenu() win.HMENU {
 		cmdScientific, "S&cientific\tAlt+2",
 		cmdProgrammer, "&Programmer\tAlt+3",
 		nil,
+		cmdFormula, "&Formula Input\tCtrl+F",
+		nil,
 		cmdHistory, "&History\tCtrl+H",
 		nil,
 		cmdGrouping, "Digit &Grouping",
@@ -170,6 +204,9 @@ func buildMenu() win.HMENU {
 		nil,
 		cmdOnTop, "Always on &Top")
 	popup("&Edit",
+		cmdUndo, "&Undo\tCtrl+Z",
+		cmdRedo, "&Redo\tCtrl+Shift+Z",
+		nil,
 		cmdCopy, "&Copy\tCtrl+C",
 		cmdPaste, "&Paste\tCtrl+V",
 		nil,
@@ -207,6 +244,9 @@ func accelerators() win.HACCEL {
 		win.ACCEL{FVirt: alt, Key: co.VK('2'), Cmd: cmdScientific},
 		win.ACCEL{FVirt: alt, Key: co.VK('3'), Cmd: cmdProgrammer},
 		win.ACCEL{FVirt: ctrl, Key: co.VK('H'), Cmd: cmdHistory},
+		win.ACCEL{FVirt: ctrl, Key: co.VK('F'), Cmd: cmdFormula},
+		win.ACCEL{FVirt: ctrl, Key: co.VK('Z'), Cmd: cmdUndo},
+		win.ACCEL{FVirt: ctrl | co.ACCELF_SHIFT, Key: co.VK('Z'), Cmd: cmdRedo},
 		win.ACCEL{FVirt: ctrl, Key: co.VK('C'), Cmd: cmdCopy},
 		win.ACCEL{FVirt: ctrl, Key: co.VK_INSERT, Cmd: cmdCopy},
 		win.ACCEL{FVirt: ctrl, Key: co.VK('V'), Cmd: cmdPaste},
@@ -287,6 +327,9 @@ func (a *App) events() {
 		cmdStandard:     func() { a.setMode(calc.Standard) },
 		cmdScientific:   func() { a.setMode(calc.Scientific) },
 		cmdProgrammer:   func() { a.setMode(calc.Programmer) },
+		cmdFormula:      a.toggleFormula,
+		cmdUndo:         func() { a.undo((*calc.Formula).Undo) },
+		cmdRedo:         func() { a.undo((*calc.Formula).Redo) },
 		cmdHistory:      a.toggleHistory,
 		cmdGrouping:     func() { a.cfg.Grouping = !a.cfg.Grouping; a.update(false) },
 		cmdOnTop:        func() { a.cfg.OnTop = !a.cfg.OnTop; a.setOnTop() },
@@ -331,6 +374,9 @@ func (a *App) focus() {
 		a.pad.Hwnd().SetFocus()
 	}
 }
+
+// focused reports whether what is typed goes to the calculator.
+func (a *App) focused() bool { return win.GetFocus() == a.pad.Hwnd() }
 
 // historyShown is the width that the history takes of the window.
 func (a *App) historyShown() int32 {
@@ -495,6 +541,9 @@ func (a *App) updateMenu(m win.HMENU) {
 	whole := a.mode() == calc.Programmer
 	choose(m, cmdPrecision, config.Precisions, !whole, a.cfg.ModeDigits())
 	choose(m, cmdBits, bitSizes, whole, a.eng.Bits())
+	m.CheckMenuItemByCmd(a.cfg.Formula, cmdFormula)
+	enableItems(m, a.formula != nil && a.formula.CanUndo(), cmdUndo)
+	enableItems(m, a.formula != nil && a.formula.CanRedo(), cmdRedo)
 	m.CheckMenuItemByCmd(a.cfg.History, cmdHistory)
 	m.CheckMenuItemByCmd(a.cfg.Grouping, cmdGrouping)
 	m.CheckMenuItemByCmd(a.cfg.OnTop, cmdOnTop)
@@ -594,6 +643,10 @@ func (a *App) update(toEnd bool) {
 	if e.Carry() {
 		info = append(info, "carry")
 	}
+	if a.formula != nil {
+		text, isErr = a.formula.Number()
+		isErr = !isErr // a formula has no number of digits
+	}
 	if !isErr {
 		number = a.shown(text, e.Radix())
 		// A number that is longer than a rounded one can be: how long?
@@ -601,12 +654,21 @@ func (a *App) update(toEnd bool) {
 			info = append(info, groupNumber(strconv.Itoa(n), 10, true, a.dec, a.sep)+" digits")
 		}
 	}
-	expr := e.Expression()
+	expr := tailOf(e.Expression())
 	if a.dec != "." {
 		expr = strings.ReplaceAll(expr, ".", a.dec)
 	}
 	sep, group := a.separator()
-	a.disp.Set(number, isErr, expr, strings.Join(info, "   "), sep, group, toEnd || e.Recording())
+	if f := a.formula; f != nil {
+		if expr != "" {
+			expr += " ="
+		}
+		shown, pos := formulaText(f, a.cfg.Grouping, a.dec, a.sep)
+		start, end := f.Selection()
+		a.disp.SetFormula(shown, pos, f.Cursor(), start, end, f.IsValue(), f.Err(), expr, strings.Join(info, "   "), sep, group, toEnd || !f.IsValue())
+	} else {
+		a.disp.Set(number, isErr, expr, strings.Join(info, "   "), sep, group, toEnd || a.direct.Recording())
+	}
 	a.pad.Rebuild()
 }
 
@@ -646,6 +708,13 @@ func (a *App) padKeys() (bases, memory []keyDef, grid [][]keyDef) {
 	open := fn("(", calc.OpenParen)
 	if n := e.Parens(); n > 0 {
 		open.label = "(_{" + strconv.Itoa(n) + "}"
+	}
+	if a.formula != nil && a.mode() == calc.Standard {
+		// A formula needs brackets more than CE and 1/x.
+		standard = [][]keyDef{
+			{open, fn(")", calc.CloseParen), clear[1], clear[2]},
+			{fn("%", calc.Percent), fn("x^{2}", calc.Sqr), fn("√x", calc.Sqrt), op("÷", calc.Div)},
+		}
 	}
 
 	var left [][]keyDef
@@ -703,7 +772,7 @@ func (a *App) padKeys() (bases, memory []keyDef, grid [][]keyDef) {
 			radix int
 		}{{"HEX", 16}, {"DEC", 10}, {"OCT", 8}, {"BIN", 2}} {
 			row := keyDef{label: b.name, cmd: radixCmd(b.radix), style: styleBase, on: e.Radix() == b.radix}
-			if e.Err() == "" {
+			if e.Err() == "" || a.formula != nil {
 				head, more := e.Head(b.radix, 128) // all bits of the largest size
 				row.value = a.shown(head, b.radix)
 				if more {
@@ -765,6 +834,10 @@ func (a *App) press(c calc.Cmd) {
 
 // onChar handles a character from the keyboard.
 func (a *App) onChar(ch rune) {
+	if a.formula != nil {
+		a.typeFormula(ch)
+		return
+	}
 	ctrl := false
 	if ch < 32 && ch != '\r' && ch != '\b' && ch != 0x1B {
 		// Ctrl with a letter gives the number of the letter.
@@ -789,6 +862,9 @@ func (a *App) onChar(ch rune) {
 
 // onKeyDown handles the keys that are not characters.
 func (a *App) onKeyDown(vk co.VK) {
+	if a.formula != nil && a.moveFormula(vk) {
+		return
+	}
 	c := calc.None
 	switch vk {
 	case co.VK_DELETE:
@@ -850,14 +926,33 @@ func (a *App) setMode(mode calc.Mode) {
 		return
 	}
 	a.keepSize()
-	value, ok := a.eng.Value(), a.eng.Err() == ""
-	a.cfg.Mode = int(mode)
+	// The standard and the scientific mode can have the same formulas.
+	if f := a.formula; f != nil && mode != calc.Programmer && a.mode() != calc.Programmer {
+		a.cfg.Mode = int(mode)
+		a.newEngine()
+		a.formula.Load(f.Content())
+	} else {
+		a.changeEngine(func() { a.cfg.Mode = int(mode) })
+	}
 	a.second, a.hyp = false, false
+	a.resize()
+	a.update(false)
+}
+
+// changeEngine starts another calculator after change, and takes the number
+// in the display along.
+func (a *App) changeEngine(change func()) {
+	value, ok := a.eng.Value(), a.eng.Err() == ""
+	change()
 	a.newEngine()
 	if ok && value.Sign() != 0 {
 		a.eng.Recall(value)
 	}
-	a.resize()
+}
+
+// toggleFormula changes between direct and formula input.
+func (a *App) toggleFormula() {
+	a.changeEngine(func() { a.cfg.Formula = !a.cfg.Formula })
 	a.update(false)
 }
 
@@ -883,14 +978,28 @@ func (a *App) setBits(bits int) {
 	}
 }
 
-// recall puts a number from the history in the display.
-func (a *App) recall(v num.Num) {
-	a.eng.Recall(v)
+// recall puts a number from the history in the display or, when the
+// formula was clicked, the formula where the mode can have it.
+func (a *App) recall(item histItem, formula bool) {
+	if formula && a.formula != nil && item.line != nil && (item.mode == calc.Programmer) == (a.mode() == calc.Programmer) {
+		a.formula.Load(*item.line)
+	} else {
+		a.eng.Recall(item.value)
+	}
 	a.update(false)
 }
 
 // addHistory is called by the calculator when a calculation is done.
 func (a *App) addHistory(expression, result string, value num.Num) {
+	a.addItem(expression, result, histItem{value: value})
+}
+
+// addFormula is called when a formula is worked out.
+func (a *App) addFormula(expression, result string, value num.Num, line calc.Line) {
+	a.addItem(tailOf(expression)+" =", result, histItem{value: value, line: &line, mode: a.mode()})
+}
+
+func (a *App) addItem(expression, result string, item histItem) {
 	if a.hist == nil {
 		return
 	}
@@ -905,14 +1014,20 @@ func (a *App) addHistory(expression, result string, value num.Num) {
 	if a.dec != "." {
 		expression = strings.ReplaceAll(expression, ".", a.dec)
 	}
-	a.hist.Add(histItem{expr: expression, result: result, note: note, value: value})
+	if item.line != nil && radix == 10 {
+		result = calc.Raised(result)
+	}
+	item.expr, item.result, item.note = expression, result, note
+	a.hist.Add(item)
 }
 
 // copy puts the number in the display on the clipboard: all its digits,
 // without the grouping.
 func (a *App) copy() {
 	text := a.eng.Err()
-	if text == "" {
+	if a.formula != nil {
+		text = a.formulaCopy()
+	} else if text == "" {
 		text = groupNumber(a.eng.Text(), a.eng.Radix(), false, a.dec, a.sep)
 	}
 	if !setClipboardText(a.wnd.Hwnd(), text) {
@@ -927,6 +1042,10 @@ func (a *App) paste() {
 		beep()
 		return
 	}
+	if a.formula != nil {
+		a.pasteFormula(text)
+		return
+	}
 	keys := pasteKeys(text, a.mode(), a.eng.Radix(), []rune(a.dec)[0], []rune(a.sep)[0])
 	if len(keys) == 0 {
 		beep()
@@ -935,6 +1054,6 @@ func (a *App) paste() {
 	if len(keys) > 50000 {
 		defer waitCursor()()
 	}
-	a.eng.Paste(keys)
+	a.direct.Paste(keys)
 	a.update(false)
 }

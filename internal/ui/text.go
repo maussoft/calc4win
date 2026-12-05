@@ -311,3 +311,149 @@ func scanNumber(rs []rune, mode calc.Mode, radix int, dec, sep rune, sign bool) 
 	}
 	return end, keys
 }
+
+// ---- formulas ----
+
+// formulaText makes a formula ready for the display. pos has for every
+// character of the formula, and for its end, where it is in the outcome,
+// which has the separators of the digit groups too.
+func formulaText(f *calc.Formula, grouping bool, dec, sep string) (shown []rune, pos []int) {
+	text := f.Runes()
+	if f.Radix() != 10 {
+		sep = " "
+	}
+	size := groupSize(f.Radix())
+	shown = make([]rune, 0, len(text)+len(text)/size+1)
+	pos = make([]int, 0, len(text)+1)
+	add := func(r rune) {
+		pos = append(pos, len(shown))
+		if r == '.' {
+			shown = append(shown, []rune(dec)...)
+		} else {
+			shown = append(shown, r)
+		}
+	}
+	f.Numbers(func(start, end int) {
+		for len(pos) < start {
+			add(text[len(pos)])
+		}
+		for start < end && text[start] == '−' {
+			add(text[start])
+			start++
+		}
+		whole := start // the end of the digits before the point
+		for whole < end {
+			if _, ok := isDigitOf(text[whole], f.Radix()); !ok {
+				break
+			}
+			whole++
+		}
+		for i := start; i < whole; i++ {
+			if grouping && i > start && (whole-i)%size == 0 {
+				shown = append(shown, []rune(sep)...)
+			}
+			add(text[i])
+		}
+		for len(pos) < end {
+			add(text[len(pos)])
+		}
+	})
+	for len(pos) < len(text) {
+		add(text[len(pos)])
+	}
+	return shown, append(pos, len(shown))
+}
+
+// tailOf returns the end of a text that is too long to show.
+func tailOf(s string) string {
+	const keep = 300
+	if len(s) <= keep {
+		return s
+	}
+	rs := []rune(s)
+	if len(rs) <= keep {
+		return s
+	}
+	return "…" + string(rs[len(rs)-keep:])
+}
+
+// pasteFormula turns text into a formula. Numbers are read as pasteKeys
+// does. alone tells that nothing else is in the display. solve is set when
+// the text has an =, which ends it.
+func pasteFormula(text string, mode calc.Mode, radix int, dec, sep rune, alone bool) (out string, solve bool) {
+	rs := []rune(strings.TrimSpace(text))
+	var b strings.Builder
+	for i := 0; i < len(rs); {
+		r := rs[i]
+		if r == '=' {
+			return strings.TrimSpace(b.String()), true
+		}
+		if n := calc.WordAt(rs[i:], mode); n > 0 {
+			b.WriteString(string(rs[i : i+n]))
+			i += n
+			continue
+		}
+		// A number ends where a name starts: the A of FF AND 3 is no digit.
+		end := len(rs)
+		for j := i + 1; mode == calc.Programmer && j < len(rs) && !strings.ContainsRune("+-*/()=", rs[j]); j++ {
+			if calc.WordAt(rs[j:], mode) > 0 {
+				end = j
+				break
+			}
+		}
+		if n, keys := scanNumber(rs[i:end], mode, radix, dec, sep, false); n > 0 {
+			// 6÷1.5e3 is not 6÷1.5×10³.
+			number, raised := numberText(keys)
+			if raised && !(alone && i == 0 && n == len(rs)) {
+				number = "(" + number + ")"
+			}
+			b.WriteString(number)
+			i += n
+			continue
+		}
+		i++
+		switch {
+		case unicode.IsSpace(r) || isSeparator(r) && r != '_':
+			b.WriteByte(' ')
+		case r == '-' || r == '–':
+			b.WriteRune('−')
+		case r == '*' && i < len(rs) && rs[i] == '*':
+			b.WriteByte('^')
+			i++
+		case r == '*' || r == '·' || r == '⋅':
+			b.WriteRune('×')
+		case r == '/':
+			b.WriteRune('÷')
+		case r == dec:
+			b.WriteByte('.')
+		case unicode.IsLetter(r) || strings.ContainsRune("+−×÷^()%!|√∛&~<>._⁻⁰¹²³⁴⁵⁶⁷⁸⁹", r):
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimSpace(b.String()), false
+}
+
+// numberText writes the keys of a number as text. raised tells that it has
+// an exponent.
+func numberText(keys []calc.Cmd) (s string, raised bool) {
+	var b strings.Builder
+	for i, c := range keys {
+		switch {
+		case c == calc.Point:
+			b.WriteByte('.')
+		case c == calc.Exp:
+			exp := "e"
+			for _, d := range keys[i+1:] {
+				if d == calc.Sign {
+					exp = "e-" + exp[1:]
+				} else {
+					exp += string(rune('0' + int(d-calc.Digit0)))
+				}
+			}
+			return calc.Raised(b.String() + exp), true
+		default:
+			b.WriteByte("0123456789ABCDEF"[c-calc.Digit0])
+		}
+	}
+	return b.String(), false
+}
