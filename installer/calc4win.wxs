@@ -7,7 +7,7 @@
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="calc4win" Language="1033" Version="$(var.Version)"
-           Manufacturer="Maurits van der Schee" UpgradeCode="A4DDB5A1-DCF1-4A53-A0D9-4157EAC16F58">
+           Manufacturer="Maussoft B.V." UpgradeCode="A4DDB5A1-DCF1-4A53-A0D9-4157EAC16F58">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
              Description="calc4win $(var.Version)" Comments="Calculator for Windows with numbers of any size"/>
     <Media Id="1" Cabinet="calc4win.cab" EmbedCab="yes"/>
