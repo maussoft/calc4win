@@ -79,7 +79,8 @@ in gnome-calculator:
 - An outcome stands for the number and not for the digits you see: 1÷3 = and
   then ×3 = is 1. It becomes plain digits when you change them.
 - In the history a click on a formula brings the formula back, and a click on
-  its outcome puts that at the cursor.
+  its outcome puts that at the cursor. When that outcome is in the display
+  already, the formula comes back.
 - × goes before + in the standard mode too, where the keypad has brackets in
   the place of CE and 1/x. 2^3^2 is 2^9, -2^2 is −4, 100+10% is 110, and 2π
   and 2(3+4) multiply. Brackets at the end can be left out.

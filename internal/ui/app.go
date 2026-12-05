@@ -978,10 +978,20 @@ func (a *App) setBits(bits int) {
 	}
 }
 
+// canLoad reports whether the formula of a line of the history can come
+// back: with formula input, in a mode that has the same names.
+func (a *App) canLoad(item histItem) bool {
+	return a.formula != nil && item.line != nil && (item.mode == calc.Programmer) == (a.mode() == calc.Programmer)
+}
+
 // recall puts a number from the history in the display or, when the
-// formula was clicked, the formula where the mode can have it.
+// formula was clicked, the formula. A number that is in the display already
+// gives its formula too: a click always does something.
 func (a *App) recall(item histItem, formula bool) {
-	if formula && a.formula != nil && item.line != nil && (item.mode == calc.Programmer) == (a.mode() == calc.Programmer) {
+	if f := a.formula; f != nil && f.IsValue() && f.Cursor() == len(f.Runes()) && num.Cmp(f.Value(), item.value) == 0 {
+		formula = true
+	}
+	if formula && a.canLoad(item) {
 		a.formula.Load(*item.line)
 	} else {
 		a.eng.Recall(item.value)

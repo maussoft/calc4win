@@ -38,6 +38,7 @@ type History struct {
 
 	items    []histItem // the last one first
 	hot      int        // the item under the mouse, or -1
+	hotExpr  bool       // the mouse is on its formula, not on its outcome
 	scroll   int32      // pixels that the list is scrolled down
 	tracking bool
 
@@ -106,9 +107,15 @@ func (h *History) hit(pt win.POINT) int {
 	return i
 }
 
-func (h *History) setHot(i int) {
-	if i != h.hot {
-		h.hot = i
+// onExpr reports whether a point is on the formula of item i, which is the
+// top line of the item.
+func (h *History) onExpr(pt win.POINT, i int) bool {
+	return i >= 0 && pt.Y+h.scroll-dpi(4)-int32(i)*h.itemHeight() < dpi(26)
+}
+
+func (h *History) setHot(i int, expr bool) {
+	if i != h.hot || expr != h.hotExpr {
+		h.hot, h.hotExpr = i, expr
 		h.refresh()
 	}
 }
@@ -145,17 +152,17 @@ func (h *History) events() {
 			tme.SetCbSize()
 			h.tracking = win.TrackMouseEvent(&tme) == nil
 		}
-		h.setHot(h.hit(p.Pos()))
+		i := h.hit(p.Pos())
+		h.setHot(i, h.onExpr(p.Pos(), i))
 	})
 	on.WmMouseLeave(func() {
 		h.tracking = false
-		h.setHot(-1)
+		h.setHot(-1, false)
 	})
 	on.WmLButtonDown(func(_ ui.WmMouse) { h.app.focus() })
 	on.WmLButtonUp(func(p ui.WmMouse) {
 		if i := h.hit(p.Pos()); i >= 0 {
-			y := p.Pos().Y + h.scroll - dpi(4) - int32(i)*h.itemHeight()
-			h.app.recall(h.items[i], y < dpi(26))
+			h.app.recall(h.items[i], h.onExpr(p.Pos(), i))
 		}
 	})
 	on.WmSetFocus(func(_ ui.WmSetFocus) { h.app.focus() })
@@ -198,13 +205,24 @@ func (h *History) paint() {
 		if rc.Bottom <= 0 || rc.Top >= h.ch {
 			continue
 		}
+		// The line under the mouse, or both when they do the same.
+		exprHot, resultHot := i == h.hot, i == h.hot
 		if i == h.hot {
-			fillRect(hdc, &rc, colors.keyHot)
+			hot := rc
+			if h.app.canLoad(item) {
+				exprHot, resultHot = h.hotExpr, !h.hotExpr
+				if h.hotExpr {
+					hot.Bottom = rc.Top + dpi(26)
+				} else {
+					hot.Top = rc.Top + dpi(26)
+				}
+			}
+			fillRect(hdc, &hot, colors.keyHot)
 		}
 		rc.Left, rc.Right = pad, h.cw-pad
 		selectObject(hdc, h.exprFont)
 		setTextColor(hdc, colors.textDim)
-		if i == h.hot {
+		if exprHot {
 			setTextColor(hdc, colors.hotText)
 		}
 		top := win.RECT{Left: rc.Left, Right: rc.Right, Top: rc.Top + dpi(6), Bottom: rc.Top + dpi(26)}
@@ -216,8 +234,9 @@ func (h *History) paint() {
 			textOut(hdc, top.Right-textWidth(hdc, u), top.Top, u)
 		}
 		selectObject(hdc, h.resultFont)
-		if i != h.hot {
-			setTextColor(hdc, colors.text)
+		setTextColor(hdc, colors.text)
+		if resultHot {
+			setTextColor(hdc, colors.hotText)
 		}
 		drawText(hdc, item.result, win.RECT{Left: rc.Left, Right: rc.Right, Top: rc.Top + dpi(24), Bottom: rc.Bottom - dpi(4)}, dtRight|dtVCenter|dtEndEllipsis)
 	}
