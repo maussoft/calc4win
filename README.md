@@ -309,6 +309,10 @@ size per mode) are in
 The history and the memory are kept while the window is open and nowhere else.
 The only network access is the update check you start yourself.
 
+calc4win keeps no log. When you record a problem in bugs4win, calc4win sends to
+it what you do and what it does, with pictures of its windows, until you stop the
+recording. What you type in password boxes is left out.
+
 ## Build (on Linux)
 
 Install the tools once:
