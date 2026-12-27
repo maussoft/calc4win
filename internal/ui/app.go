@@ -80,6 +80,7 @@ type App struct {
 	menu    win.HMENU
 	cfg     *config.Settings
 	cfgDir  string
+	demo    bool // made-up calculations, and no settings are kept
 	version string
 
 	eng     calculator
@@ -96,11 +97,20 @@ type App struct {
 	dec, sep string
 }
 
+// Options are the arguments of the program.
+type Options struct {
+	Demo bool // open with calculations that are made up, and keep no settings
+}
+
 // Run shows the main window and returns the exit code.
-func Run(version string) int {
-	a := &App{version: version}
-	a.cfgDir, _ = config.Dir()
-	a.cfg = config.Load(a.cfgDir)
+func Run(version string, opts Options) int {
+	a := &App{version: version, demo: opts.Demo}
+	if a.demo {
+		a.cfg = demoSettings()
+	} else {
+		a.cfgDir, _ = config.Dir()
+		a.cfg = config.Load(a.cfgDir)
+	}
 	initTheme()
 	a.loadLocale()
 	a.newEngine()
@@ -270,6 +280,9 @@ func (a *App) events() {
 		a.showHistory()
 		a.setOnTop()
 		a.update(false)
+		if a.demo {
+			a.demoKeys()
+		}
 		return 0
 	})
 	on.WmSize(func(p ui.WmSize) {
@@ -503,6 +516,9 @@ func showCommand() co.SW {
 }
 
 func (a *App) saveSettings() {
+	if a.demo {
+		return
+	}
 	a.keepSize()
 	if wp, err := a.wnd.Hwnd().GetWindowPlacement(); err == nil {
 		a.cfg.X, a.cfg.Y, a.cfg.Placed = int(wp.RcNormalPosition.Left), int(wp.RcNormalPosition.Top), true

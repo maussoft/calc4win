@@ -6,6 +6,7 @@
 # Cross compiles calc4win.exe for Windows and runs it with Wine:
 #
 #   ./run.sh
+#   ./run.sh --demo     # made up calculations, for screenshots
 #
 # Wine keeps its own %APPDATA%, so the settings are stored in
 # ~/.wine/drive_c/users/$USER/AppData/Roaming/calc4win.
