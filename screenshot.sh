@@ -3,13 +3,15 @@
 # go install github.com/tc-hib/go-winres@latest
 # sudo apt install wine xvfb xdotool imagemagick python3-fonttools jq curl unzip
 #
-# Makes screenshot1.png and screenshot-dark1.png, the pictures in the readme:
+# Makes screenshot1.png, screenshot-dark1.png and screenshot-programmer.png, the
+# pictures in the readme:
 #
 #   ./screenshot.sh           # writes them next to this script
 #   ./screenshot.sh /tmp      # writes them somewhere else
 #
 # It builds calc4win.exe and runs it with --demo in Wine, on an invisible display
-# at 200% scaling. The second picture is in dark colours.
+# at 200% scaling. The second picture is in dark colours and the third one is of
+# the programmer mode.
 set -e
 cd "$(dirname "$0")"
 out=$(realpath "${1:-.}")
@@ -432,3 +434,19 @@ for theme in light dark; do
 	frame "$tmp/$theme.png" "$out/$name.png" "$(xdotool getwindowname "$id")"
 	close_app
 done
+
+# The programmer mode, with a rotation in 32 bits and without the history.
+theme=light
+open_app
+xdotool key alt+3
+sleep 1
+xdotool key Escape Escape ctrl+h
+sleep 1
+xdotool windowsize "$id" 1064 1230
+xdotool key F2 F5
+xdotool type --delay 100 DEADBEEFj8
+xdotool key Return
+sleep 1
+grab "$tmp/programmer.png"
+menu "$tmp/programmer.png" View Edit Help
+frame "$tmp/programmer.png" "$out/screenshot-programmer.png" "$(xdotool getwindowname "$id")"

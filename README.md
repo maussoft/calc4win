@@ -184,6 +184,8 @@ cursor is at.
   do so through the carry, a bit more on the left, which the display shows
   as "carry" when it is set; C and another size clear it.
 
+![calc4win in the programmer mode](screenshot-programmer.png)
+
 Limits to know about:
 
 - A whole number can have 4 million bits: a million hex digits, or 1.26
